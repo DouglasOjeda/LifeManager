@@ -1,6 +1,11 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help dev api web test test-api test-web lint lint-api lint-web build db-up migrate sqlc
+# Load local config from .env when it exists (cp .env.example .env).
+-include .env
+export
+
+.PHONY: help dev api web test test-api test-web lint lint-api lint-web build \
+	db-up db-down db-reset db-shell migrate migration sqlc
 
 help: ## Show this list of targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -34,11 +39,26 @@ build: ## Build the API binary (api/bin/server) and the web app (web/dist)
 	cd api && go build -o bin/server ./cmd/server
 	cd web && npm run build
 
-db-up: ## Start local Postgres
-	@echo "added in ticket 002"
+db-up: ## Start local Postgres and test Postgres, wait until healthy
+	docker compose up -d --wait db db_test
+
+db-down: ## Stop local Postgres (keeps data)
+	docker compose down
+
+db-reset: ## Wipe local Postgres data, start it again and migrate
+	docker compose down -v
+	$(MAKE) db-up
+	$(MAKE) migrate
+
+db-shell: ## Open psql on the local database
+	docker compose exec db psql -U lifemanager
 
 migrate: ## Apply migrations to the local database
-	@echo "added in ticket 002"
+	cd api && go run ./cmd/server migrate
+
+migration: ## Create a new migration: make migration name=add_things
+	@test -n "$(name)" || (echo "usage: make migration name=add_things" && exit 1)
+	cd api && go tool goose -s -dir db/migrations create $(name) sql
 
 sqlc: ## Regenerate api/internal/store from SQL
-	@echo "added in ticket 002"
+	cd api && go tool sqlc generate

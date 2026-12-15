@@ -24,7 +24,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | # | Ticket | Depends on | Done |
 | --- | --- | --- | --- |
 | 001 | [Repo scaffold and tooling](001-repo-scaffold.md) | none | [x] |
-| 002 | [Local Postgres, migrations and sqlc](002-local-postgres-migrations-sqlc.md) | 001 | [ ] |
+| 002 | [Local Postgres, migrations and sqlc](002-local-postgres-migrations-sqlc.md) | 001 | [x] |
 | 003 | [Go API skeleton](003-api-skeleton.md) | 002 | [ ] |
 | 004 | [React PWA shell with module registry](004-web-pwa-shell.md) | 001 | [ ] |
 | 005 | [CI checks in GitHub Actions](005-ci-checks.md) | 003, 004 | [ ] |

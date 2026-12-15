@@ -106,7 +106,7 @@ Rules:
 
 **Currency.** USD only in iteration 1. `financial_accounts.currency` is `CHAR(3) DEFAULT 'USD'` so we are not boxed in later.
 
-**IDs.** `UUID` primary keys with `DEFAULT gen_random_uuid()`. Never expose sequential integers.
+**IDs.** `UUID` primary keys with `DEFAULT gen_random_uuid()`. Never expose sequential integers. In Go, sqlc maps `uuid` to `github.com/google/uuid.UUID` and a nullable `uuid` to `uuid.NullUUID` (overrides in `api/sqlc.yaml`). Not `pgtype.UUID`.
 
 **Time.** Timestamps are `TIMESTAMPTZ`, stored in UTC. Calendar dates with no time (expense date, recurring due date) are `DATE`. Plans are stored by `year` + `month` numbers. "Today" is computed in `APP_TIMEZONE` (default `America/Chicago`) through an injectable clock so tests can fix the date.
 
@@ -174,7 +174,7 @@ There is no public signup. Users and households are created with the `lmctl` adm
 ## Testing
 
 - Go unit tests next to the code (`*_test.go`), table driven.
-- Go integration tests hit a real Postgres (the `db_test` service in docker compose, port 5433). `platform/testutil` gives each test a fresh schema with migrations applied, and helpers to create a household + user + session. Never mock the database.
+- Go integration tests hit a real Postgres (the `db_test` service in docker compose, port 5433). `platform/testutil` gives each test a fresh schema with migrations applied, and helpers to create a household + user + session. Never mock the database. Because test schemas come and go, Postgres extensions are always created `WITH SCHEMA public` (for example `CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA public;`), and test connections use `search_path = test_<id>, public`.
 - Every endpoint that touches user data gets a test proving a user in household A cannot read or change household B's data.
 - Web: Vitest + Testing Library for components and utilities. `money.ts` must have thorough tests.
 - `make test` runs everything. CI runs `make lint test`.
