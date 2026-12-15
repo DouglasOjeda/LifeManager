@@ -38,6 +38,7 @@ make db-up        start local Postgres (docker compose)
 make migrate      apply migrations to local DB
 make dev          API on :8080, web on :5173
 make sqlc         regenerate api/internal/store
+make migration name=foo   new goose migration (sequential number)
 make test         all tests (needs make db-up)
 make lint         golangci-lint, oxlint, tsc, terraform fmt check
 ```
