@@ -75,6 +75,16 @@ func TestLoadErrors(t *testing.T) {
 			want: []string{"DATABASE_URL"},
 		},
 		{
+			name: "prod needs origin and origin verify secret",
+			env:  map[string]string{"APP_ENV": "prod", "DATABASE_URL": "postgres://x"},
+			want: []string{"APP_ORIGIN (required when APP_ENV=prod)", "ORIGIN_VERIFY_SECRET (required when APP_ENV=prod)"},
+		},
+		{
+			name: "prod with origin but no secret",
+			env:  map[string]string{"APP_ENV": "prod", "DATABASE_URL": "postgres://x", "APP_ORIGIN": "https://app.example.com"},
+			want: []string{"missing required env vars: ORIGIN_VERIFY_SECRET"},
+		},
+		{
 			name: "every problem at once",
 			env:  map[string]string{"APP_ENV": "staging", "LOG_LEVEL": "loud"},
 			want: []string{"DATABASE_URL", `APP_ENV must be "local" or "prod", got "staging"`, `LOG_LEVEL must be debug, info, warn or error, got "loud"`},

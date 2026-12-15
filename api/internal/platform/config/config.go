@@ -58,6 +58,16 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.DatabaseURL == "" {
 		missing = append(missing, "DATABASE_URL")
 	}
+	// In prod the localhost default origin would block every write, and an
+	// empty secret would silently let anyone skip CloudFront. Refuse both.
+	if cfg.IsProd() {
+		if strings.TrimSpace(getenv("APP_ORIGIN")) == "" {
+			missing = append(missing, "APP_ORIGIN (required when APP_ENV=prod)")
+		}
+		if cfg.OriginVerifySecret == "" {
+			missing = append(missing, "ORIGIN_VERIFY_SECRET (required when APP_ENV=prod)")
+		}
+	}
 	if cfg.Env != EnvLocal && cfg.Env != EnvProd {
 		invalid = append(invalid, fmt.Sprintf("APP_ENV must be %q or %q, got %q", EnvLocal, EnvProd, cfg.Env))
 	}
