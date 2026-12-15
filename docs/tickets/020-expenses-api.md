@@ -26,6 +26,7 @@ CREATE TABLE transactions (
   account_id              UUID NOT NULL REFERENCES financial_accounts(id),
   description             TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 120),
   notes                   TEXT NOT NULL DEFAULT '' CHECK (length(notes) <= 1000),
+  original_cents          BIGINT CHECK (original_cents > 0),   -- optional price before discount, positive
   recurring_occurrence_id UUID,      -- FK added in 026
   created_by              UUID REFERENCES users(id),
   created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -40,6 +41,8 @@ DROP TABLE transactions;
 
 **Sign.** Stored per the ARCHITECTURE.md convention: expenses negative, income positive. The API hides this: clients send a positive `amount_cents` and the server sets the sign from the category's kind. An optional `is_refund: true` on an expense category stores it positive, which reduces that category's spending (returned item). Responses include both `amount_cents` (signed, as stored) and `display_cents` (always positive) plus `is_refund`.
 
+**Discount.** `original_cents` is optional and only allowed on expenses that are not refunds. It must be greater than the amount paid (`display_cents`). `discount_cents = original_cents - display_cents`, computed, never stored. Spending, plans and results always use the amount paid; the discount is only reported.
+
 ## Config
 
 Add `APP_TIMEZONE` (default `America/Chicago`) to config and `.env.example`. "Today" anywhere in the API means today in this timezone. Add a small `platform/clock` package with an injectable `Clock` interface so tests can fix the date.
@@ -53,18 +56,19 @@ Add `APP_TIMEZONE` (default `America/Chicago`) to config and `.env.example`. "To
 | Method | Path | Role | Notes |
 | --- | --- | --- | --- |
 | GET | `/` | any | Filters below. `{"items": [...], "next_cursor": "..."}` |
-| POST | `/` | write | `occurred_on`, `amount_cents` (positive), `category_id`, `account_id`, `description?`, `notes?`, `is_refund?` |
+| POST | `/` | write | `occurred_on`, `amount_cents` (positive), `category_id`, `account_id`, `description?`, `notes?`, `is_refund?`, `original_cents?` |
 | GET | `/{id}` | any | Detail shape (below) |
 | PATCH | `/{id}` | write | Any create field. Changing category to the other kind re-signs the amount. |
 | DELETE | `/{id}` | write | 204 |
 | GET | `/entry-hints` | any | Data for quick add, see below |
 
-**List filters:** `month` (`2026-12`) or `from`/`to`, `category_id` (a subcategory), `parent_id` (all subcategories of a parent), `account_id`, `kind` (`expense`/`income`), `limit` (default 50, max 200), `cursor`. Order `occurred_on DESC, created_at DESC, id DESC`. Keyset cursor = base64url JSON of the last row's sort values; fetch `limit + 1` to know if there is more. Optional filters via `sqlc.narg('x') IS NULL OR ...`. Also return `total_display_cents` for the filter (sum, computed in a second query) so list screens can show a total.
+**List filters:** `month` (`2026-12`) or `from`/`to`, `category_id` (a subcategory), `parent_id` (all subcategories of a parent), `account_id`, `kind` (`expense`/`income`), `discounted=true` (only entries with an original price), `limit` (default 50, max 200), `cursor`. Order `occurred_on DESC, created_at DESC, id DESC`. Keyset cursor = base64url JSON of the last row's sort values; fetch `limit + 1` to know if there is more. Optional filters via `sqlc.narg('x') IS NULL OR ...`. Also return `total_display_cents` for the filter (sum, computed in a second query) so list screens can show a total, plus `total_discount_cents`.
 
 **Item / detail shape:**
 ```json
 {"id":"...","occurred_on":"2026-12-03","amount_cents":-4512,"display_cents":4512,"is_refund":false,
  "kind":"expense","description":"HEB weekly shop","notes":"",
+ "original_cents":5200,"discount_cents":688,
  "category":{"id":"...","name":"Groceries","parent_id":"...","parent_name":"Food"},
  "account":{"id":"...","name":"Amex","type":"credit_card"},
  "recurring":null,
@@ -87,6 +91,7 @@ If there is not enough history (new user), fill `top_categories` with the first 
 - `amount_cents`: positive integer, at most 100,000,000 ($1M sanity bound).
 - `occurred_on`: valid date, not more than 1 year in the future or 10 years in the past.
 - `is_refund` only allowed for expense categories.
+- `original_cents`: only on non refund expenses, must be greater than `amount_cents`, same $1M bound. Send `null` in PATCH to clear it. Changing to an income category or a refund clears it or returns 400 (pick 400, explicit is better).
 - Trim text fields.
 
 ## Out of scope
@@ -100,6 +105,7 @@ Recurring (026), splits, attachments, search by text (iteration 2), balances.
 - Every validation rule, including parent category rejected and archived category rejected on create.
 - Pagination over 120 rows with ties on the same date: every row exactly once, right order.
 - Filters: month boundaries (first and last day in, next month's first day out), `parent_id`, `account_id`, `kind`; `total_display_cents` correct with a refund in the set.
+- Discount: stored and returned with computed `discount_cents`; rejected on income, on refunds, and when not greater than the amount; `discounted=true` filter and `total_discount_cents` correct.
 - Entry hints: ranking by count in last 60 days, archived excluded, fallback for a new household, last account per category.
 - **Cross household** on every endpoint, including another household's `category_id` or `account_id` in a create.
 - **Viewer** 403 on writes.

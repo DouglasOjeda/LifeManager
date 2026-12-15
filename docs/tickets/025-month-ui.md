@@ -25,7 +25,7 @@ The app's home: the current month against the plan, with drill down from parent 
 ### Month screen
 
 1. Month switcher: ‹ December 2026 ›. Also horizontal swipe (pointer events, ignore mostly vertical swipes). Tapping the month name jumps back to the current month.
-2. Summary card: "Spent $2,140 of $3,000" + bar; "Income $4,200 of $4,200"; result line worded by `state` exactly as in DESIGN.md; plan warning in amber if present.
+2. Summary card: "Spent $2,140 of $3,000" + bar; "Income $4,200 of $4,200"; result line worded by `state` exactly as in DESIGN.md; plan warning in amber if present; "Discounts saved this month $42" line when `discounts.saved_cents > 0`, linking to the month's expense list filtered with `discounted=true` (add route `/budget/discounts?month=`, same list component).
 3. Parent rows: name, "$300 / $500", bar. Bar neutral up to 100%, red when `over`. Hidden `empty` parents behind "Show all categories".
 4. Yearly items card (if any): "Car Insurance $600 / $1,200 this year" with bar.
 5. Pending recurring card (when `pending_recurring_count > 0`, added for real in 027): show the count and link; for now render nothing when 0.

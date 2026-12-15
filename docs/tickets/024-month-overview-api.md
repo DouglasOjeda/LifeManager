@@ -22,6 +22,7 @@ One endpoint that gives the month screen everything it needs: totals, the result
   "spending": {"actual_cents": 214000, "planned_cents": 300000},
   "income":   {"actual_cents": 420000, "planned_cents": 420000},
   "result":   {"direction": "under", "amount_cents": 86000},
+  "discounts": {"saved_cents": 4200, "count": 6},   // sum of original - paid this month
   "plan_warning": null,                  // or {"spending_over_income_cents": 20000}
   "pending_recurring_count": 0,          // filled by 026
   "parents": [
@@ -45,6 +46,7 @@ One endpoint that gives the month screen everything it needs: totals, the result
 - **spending** = totals over expense subcategories with `plan_period = monthly` only. Yearly items are excluded from `spending`, from parent totals and from the result, and reported in `yearly_items`.
 - **planned** comes from `plan_amounts` for that year and month (monthly subcategories).
 - **result** = `spending.planned - spending.actual`. `direction` is `under` when ≥ 0, `over` when < 0; `amount_cents` is the absolute value. Same formula for every state; the UI words it by `state`.
+- **discounts** = sum of `original_cents - (-amount_cents)` over this month's non refund expenses with `original_cents` set (yearly items included; it is a stat, not part of the plan). Never affects spending or result.
 - **plan_warning** when `spending.planned + sum of yearly items planned / 12 > income.planned`. Use integer math; round the yearly twelfth down.
 - **over** = `actual > planned` (a subcategory with no plan and any spending is over).
 - **parents**: expense parents in `sort_order`; include a parent if it has any plan or activity this month, and set `"empty": true` on the rest but still return them (the UI hides them behind "Show all"). Subcategories inside a parent follow the same rule, and archived subcategories appear only if they have plan or activity.
@@ -68,5 +70,6 @@ Build a fixture household with a plan and transactions, then assert exact number
 - Month boundaries respected.
 - `state` past/current/future using a fixed clock.
 - `plan_warning` triggers exactly at the boundary.
+- Discounts summed correctly and do not change spending or result.
 - Empty parents flagged; archived subcategory with activity included, without activity excluded.
 - Cross household isolation; viewer can read.

@@ -27,6 +27,7 @@ There is no bank import, no bank sync and no money moving between envelopes. The
 | **Plan** | For a year: a planned amount per subcategory per month. Parents add up their subcategories automatically. |
 | **Yearly item** | A subcategory planned as one yearly amount instead of monthly (car insurance, Costco membership). Shown as "used of yearly total". |
 | **Account** | A label for where money came from: Chase Checking, Amex, Cash. Every expense picks one. No balances in iteration 1. |
+| **Discount** | Optional on an expense: the original price before a sale or coupon. The amount is always what you actually paid; the difference is shown as **Discounts saved**. Not the same as the Savings category. |
 | **Recurring expense** | A rule like "Rent, $1,500, 1st of every month". Either added automatically or waiting for a one tap confirm. |
 
 ### Parent categories (seeded, fixed)
@@ -58,6 +59,7 @@ Mobile first (iPhone, 390px wide). Desktop gets the same screens with more room.
 │  ████████████████░░░░░░  71%    │
 │  Income      $4,200 of $4,200   │
 │  On track: $860 left this month │  result line
+│  Discounts saved this month $42 │  only when > 0
 ├─────────────────────────────────┤
 │  Housing      $1,500 / $1,500 ▓ │
 │  Food           $300 / $500   ▓ │
@@ -79,6 +81,7 @@ Mobile first (iPhone, 390px wide). Desktop gets the same screens with more room.
   - Future month: "Planned: $3,000 spending, $4,200 income".
 - **Income line:** actual income vs planned income. Below it, if planned spending is more than planned income, a warning: "Plan spends $200 more than planned income."
 - **Parent bars:** one per parent with any plan or activity this month, in fixed order. Neutral until 100%, red when over. Parents with no plan and no spending are hidden behind "Show all".
+- **Discounts saved:** sum of (original price minus paid) for this month's expenses that have an original price. Tap it to see those expenses. Called "Discounts saved" everywhere so it never gets confused with the Savings category. It does not change spending, plan or the result line; it is a fun stat.
 - **Uncategorized does not exist:** every expense must have a subcategory, so there is nothing to clean up.
 
 ### 2. Parent category
@@ -110,6 +113,7 @@ Tap an expense:
   Date       Wed, Dec 3, 2026
   Category   Food › Groceries
   Account    Amex Blue Cash
+  Original   $52.00 (saved $6.88)   only when set
   Notes      —
   Recurring  (shows rule name if it came from one)
   ─────────────────────
@@ -131,6 +135,7 @@ Bottom sheet, opens instantly:
 - Chips show the 6 most used subcategories in the last 60 days. "More…" opens a searchable picker grouped by parent.
 - After saving: short toast "Saved $45.12 to Groceries · Undo", sheet closes, numbers update.
 - If opened from inside a parent or subcategory screen, that category is preselected.
+- **Discount:** a collapsed "More" link under the main row reveals Notes and "Original price". Closed by default, so it never adds taps to the normal path. When an original price is typed, the sheet shows "You saved $6.88" live. The toast then reads "Saved $45.12 · Groceries · $6.88 off".
 
 ### 6. Plan (yearly)
 
@@ -158,7 +163,7 @@ Bottom sheet, opens instantly:
 
 ### 7. Year view
 
-Table: rows are parent categories (tap to expand to subcategories), columns are months, each cell "actual / planned" and red when over. Last column is the year total. On phone it scrolls horizontally with the category column pinned. A final row shows the monthly result (under/over).
+Table: rows are parent categories (tap to expand to subcategories), columns are months, each cell "actual / planned" and red when over. Last column is the year total. On phone it scrolls horizontally with the category column pinned. A final row shows the monthly result (under/over), and below it a **Discounts saved** row per month with a year total.
 
 ### 8. Recurring
 

@@ -21,15 +21,16 @@ The most important UX in the app: log an expense on the iPhone in about three ta
 
 - Global floating **+** button (bottom right, above the tab bar, 56px) on every budget screen. Opens a bottom sheet instantly (no route change, no spinner: hints are prefetched when the app loads).
 - Layout top to bottom: Expense | Income toggle (Expense default); amount (`MoneyField`, autofocus, decimal keypad); subcategory chips from `top_categories` (6 chips + "More…" which opens `CategoryPicker`); a compact row with Account (defaults to `last_account_by_category[selected]`, else `last_account_id`, else first account), Date (Today / Yesterday / pick), and Description (optional text); Save button; "Refund" small toggle when Expense.
+- A collapsed "More" link below that row reveals Notes and **Original price** (`MoneyField`). It stays closed by default and its state is not remembered, so the normal path never gets longer. With an original price above the amount, show "You saved $6.88" live; at or below the amount, show an inline error. Hidden for income and refunds.
 - Selecting a chip and having an amount enables Save. Enter on the amount field also saves if a chip is selected.
 - When opened from a parent or subcategory screen (025), preselect that subcategory (pass it as a prop).
-- On save: close the sheet, show a toast "Saved $45.12 · Groceries" with **Undo** (deletes it) for 5 seconds. Optimistically update the month query if easy; otherwise invalidation is fine as long as the month screen refreshes within a moment.
+- On save: close the sheet, show a toast "Saved $45.12 · Groceries" (plus " · $6.88 off" when discounted) with **Undo** (deletes it) for 5 seconds. Optimistically update the month query if easy; otherwise invalidation is fine as long as the month screen refreshes within a moment.
 - Errors stay in the sheet with the message; nothing typed is lost.
 - iOS details: the sheet must sit above the keyboard (use `visualViewport` resize, test on a real iPhone), inputs at 16px+ font, tap targets 44px+.
 
 ### Expense detail `/budget/expenses/:id`
 
-Big amount (refunds shown with a "Refund" label), description, then rows: Date (`Wed, Dec 3, 2026`), Category (`Food › Groceries`), Account, Notes, Recurring (hidden until 026). Buttons Edit and Delete (confirm). Edit opens the quick add sheet filled in, including Notes, which appears only in edit mode and in the "More" area.
+Big amount (refunds shown with a "Refund" label), description, then rows: Date (`Wed, Dec 3, 2026`), Category (`Food › Groceries`), Account, Original price with "saved $6.88" (only when set), Notes, Recurring (hidden until 026). Buttons Edit and Delete (confirm). Edit opens the quick add sheet filled in, with "More" expanded if notes or an original price exist.
 
 ### Temporary list
 
@@ -46,5 +47,6 @@ Payee/description autocomplete (iteration 2), receipts, Siri/Shortcuts.
 - [ ] Undo in the toast removes the entry.
 - [ ] Detail shows everything listed above; edit and delete work and lists update.
 - [ ] Income toggle shows income subcategories and saves positive amounts.
+- [ ] Entering an original price shows the live saved amount, saves, and appears on the detail; the normal four tap path is unchanged.
 - [ ] Viewer sees no + button, no Edit/Delete.
-- [ ] Vitest: default account logic, Save enable rules, refund toggle only for expenses, Undo calls delete.
+- [ ] Vitest: default account logic, Save enable rules, refund toggle only for expenses, Undo calls delete, original price validation and live saved text.

@@ -27,6 +27,7 @@ A table of the whole year: parent categories by month, actual vs planned, with t
   "spending": {"actual_cents":[...12], "planned_cents":[...12]},
   "income":   {"actual_cents":[...12], "planned_cents":[...12]},
   "result_cents": [...12],              // planned - actual spending per month, negative = over
+  "discounts_saved_cents": [...12], "total_discounts_saved_cents": 0,
   "yearly_items": [{"id":"...","name":"Car Insurance","actual_cents":[...12],"planned_year_cents":120000}]
 }
 ```
@@ -36,7 +37,7 @@ Same definitions as 024 (yearly items separate, refunds reduce actuals). One agg
 
 - Year switcher.
 - Table: first column pinned (parent names, tap to expand subcategories), 12 month columns plus Total. Each cell shows actual on top, planned small below; red text when actual > planned. Future months show planned only, greyed.
-- Bottom rows: Spending, Income, Result (under/over per month, green/red).
+- Bottom rows: Spending, Income, Result (under/over per month, green/red), Discounts saved (with year total).
 - Yearly items section under the table.
 - On phone: horizontal scroll with the sticky first column; current month column scrolled into view on load.
 - Tapping a cell opens that parent (or subcategory) for that month (025 routes).
