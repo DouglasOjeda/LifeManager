@@ -13,7 +13,7 @@ ARCHITECTURE.md: "Core vs modules" (rule 4), "Frontend conventions", "Data rules
 
 ## Scope
 
-1. **Dependencies:** `react-router` (v7, data router mode via `createBrowserRouter`), `@tanstack/react-query` (+ devtools in dev only), `tailwindcss` (v4 with `@tailwindcss/vite`), `react-hook-form`, `zod`, `@hookform/resolvers`, `vite-plugin-pwa`. Dev: `vitest`, `@testing-library/react`, `@testing-library/user-event`, `jsdom`, `eslint` (flat config with typescript-eslint and react-hooks), `prettier`.
+1. **Dependencies:** `react-router` (v7, data router mode via `createBrowserRouter`), `@tanstack/react-query` (+ devtools in dev only), `tailwindcss` (v4 with `@tailwindcss/vite`), `react-hook-form`, `zod`, `@hookform/resolvers`, `vite-plugin-pwa`. Dev: `vitest`, `@testing-library/react`, `@testing-library/user-event`, `jsdom`, `oxlint` (already in the Vite template; keep `.oxlintrc.json` with the `react`, `typescript` and `oxc` plugins and add `"typescript/no-explicit-any": "error"`), `prettier`. We use oxlint, not ESLint, because typescript-eslint does not support TypeScript 7 yet (decided in ticket 001).
 2. **TS config:** `strict: true`, `noUncheckedIndexedAccess: true`, path alias `@/` to `src/`.
 3. **Vite config:** dev server proxy `/api` to `http://localhost:8080`. Set `changeOrigin: false` so the Origin header stays `http://localhost:5173` (matches `APP_ORIGIN`).
 4. **Module registry** `src/app/modules.ts`:
@@ -46,7 +46,7 @@ ARCHITECTURE.md: "Core vs modules" (rule 4), "Frontend conventions", "Data rules
     - Workbox `navigateFallback: "/index.html"` and `navigateFallbackDenylist: [/^\/api\//]`. Runtime caching: none for `/api`. Precache app assets only.
     - Icons: generate simple placeholder PNGs (192, 512, maskable 512, and `apple-touch-icon.png` 180x180) into `public/`. A plain colored square with "LM" is fine.
     - `index.html`: `<meta name="apple-mobile-web-app-capable" content="yes">`, `apple-mobile-web-app-status-bar-style`, `apple-touch-icon` link, `viewport-fit=cover`.
-11. Makefile: `web` runs `npm run dev`, `test-web` runs `npm test -- --run`, `lint-web` runs `eslint` + `tsc --noEmit` + `prettier --check`.
+11. Makefile: `web` runs `npm run dev`, `test-web` runs `npm test -- --run`, `lint-web` runs `oxlint` (via `npm run lint`) + `tsc --noEmit` + `prettier --check`.
 
 ## Out of scope
 
