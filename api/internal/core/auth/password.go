@@ -36,6 +36,17 @@ var defaultParams = argonParams{time: 2, memory: 64 * 1024, threads: 2, keyLen: 
 
 const saltLen = 16
 
+// hashSlots caps how many argon2id runs happen at once. Each one holds
+// 64 MB, and the prod server has 2 GB, so a burst of logins must queue
+// instead of running side by side.
+var hashSlots = make(chan struct{}, 2)
+
+func idKey(pw, salt []byte, p argonParams) []byte {
+	hashSlots <- struct{}{}
+	defer func() { <-hashSlots }()
+	return argon2.IDKey(pw, salt, p.time, p.memory, p.threads, p.keyLen)
+}
+
 // HashPassword returns an argon2id hash of pw in PHC format:
 // $argon2id$v=19$m=65536,t=2,p=2$<salt>$<hash>.
 func HashPassword(pw string) (string, error) {
@@ -47,7 +58,7 @@ func hashWithParams(pw string, p argonParams) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("reading salt: %w", err)
 	}
-	key := argon2.IDKey([]byte(pw), salt, p.time, p.memory, p.threads, p.keyLen)
+	key := idKey([]byte(pw), salt, p)
 	b64 := base64.RawStdEncoding
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, p.memory, p.time, p.threads,
@@ -62,7 +73,7 @@ func VerifyPassword(pw, encoded string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	got := argon2.IDKey([]byte(pw), salt, p.time, p.memory, p.threads, p.keyLen)
+	got := idKey([]byte(pw), salt, p)
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 

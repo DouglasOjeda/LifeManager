@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -16,48 +18,72 @@ func TestLimiter(t *testing.T) {
 	l := newLimiter(3, 15*time.Minute, clock.now)
 
 	for i := range 3 {
-		if l.blocked("ip:a", "email:x") {
-			t.Fatalf("blocked after %d failures, limit is 3", i)
+		if !l.reserve("ip:a", "email:x") {
+			t.Fatalf("refused after %d attempts, limit is 3", i)
 		}
-		l.fail("ip:a", "email:x")
 	}
-	if !l.blocked("ip:a", "email:x") {
-		t.Fatal("not blocked after 3 failures")
+	if l.reserve("ip:a", "email:x") {
+		t.Fatal("allowed a 4th attempt")
 	}
-	// Each key counts on its own.
-	if !l.blocked("ip:other", "email:x") {
+	// Each key counts on its own, and a refused attempt counts nothing.
+	if l.reserve("ip:other", "email:x") {
 		t.Error("email limit does not apply from another IP")
 	}
-	if !l.blocked("ip:a", "email:other") {
+	if l.reserve("ip:a", "email:other") {
 		t.Error("IP limit does not apply to another email")
 	}
-	if l.blocked("ip:other", "email:other") {
-		t.Error("unrelated keys are blocked")
+	if !l.reserve("ip:other", "email:other") {
+		t.Error("unrelated keys are refused")
+	}
+	if b := l.buckets["email:other"]; b == nil || b.failures != 1 {
+		t.Errorf("email:other bucket = %+v, want 1 attempt (refused attempts must not count)", b)
 	}
 
-	// The window closes 15 minutes after the first failure.
+	// The window closes 15 minutes after the first attempt.
 	clock.advance(15*time.Minute - time.Second)
-	if !l.blocked("ip:a") {
-		t.Error("unblocked before the window ended")
+	if l.reserve("ip:a") {
+		t.Error("allowed before the window ended")
 	}
 	clock.advance(time.Second)
-	if l.blocked("ip:a", "email:x") {
-		t.Error("still blocked after the window ended")
+	if !l.reserve("ip:a", "email:x") {
+		t.Error("still refused after the window ended")
 	}
 }
 
-func TestLimiterReset(t *testing.T) {
+func TestLimiterResetAndRefund(t *testing.T) {
 	t.Parallel()
 	clock := &fakeClock{t: time.Now()}
 	l := newLimiter(2, time.Minute, clock.now)
-	l.fail("ip:a", "email:x")
-	l.fail("ip:a", "email:x")
+	l.reserve("ip:a", "email:x")
+	l.reserve("ip:a", "email:x")
 	l.reset("email:x")
-	if l.blocked("email:x") {
-		t.Error("email still blocked after reset")
+	l.refund("ip:a")
+	if !l.reserve("email:x") {
+		t.Error("email still refused after reset")
 	}
-	if !l.blocked("ip:a") {
-		t.Error("reset of the email also cleared the IP")
+	if !l.reserve("ip:a") {
+		t.Error("IP still refused after a refund")
+	}
+	if l.reserve("ip:a") {
+		t.Error("refund gave back more than one attempt")
+	}
+}
+
+func TestLimiterParallelBurst(t *testing.T) {
+	t.Parallel()
+	l := newLimiter(10, time.Minute, time.Now)
+	var allowed atomic.Int32
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Go(func() {
+			if l.reserve("ip:a", "email:x") {
+				allowed.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := allowed.Load(); n != 10 {
+		t.Errorf("%d of 100 parallel attempts allowed, want 10", n)
 	}
 }
 
@@ -66,11 +92,47 @@ func TestLimiterSweep(t *testing.T) {
 	clock := &fakeClock{t: time.Now()}
 	l := newLimiter(10, time.Minute, clock.now)
 	for _, k := range []string{"a", "b", "c"} {
-		l.fail(k)
+		l.reserve(k)
 	}
 	clock.advance(time.Minute)
-	l.blocked("d")
-	if n := len(l.buckets); n != 0 {
-		t.Errorf("%d buckets left after the window, want 0", n)
+	l.reserve("d")
+	if n := len(l.buckets); n != 1 {
+		t.Errorf("%d buckets left after the window, want 1 (only d)", n)
+	}
+}
+
+// TestHashSlots checks argon2id waits for a free slot. Not parallel: it
+// fills the package wide semaphore.
+func TestHashSlots(t *testing.T) { //nolint:paralleltest // fills hashSlots
+	held := 0
+	t.Cleanup(func() {
+		// Give back what this test holds even if it failed, or every
+		// later test that hashes would hang.
+		for range held {
+			<-hashSlots
+		}
+	})
+	for range cap(hashSlots) {
+		hashSlots <- struct{}{}
+		held++
+	}
+
+	done := make(chan struct{})
+	go func() {
+		_, _ = hashWithParams("x", argonParams{time: 1, memory: 1024, threads: 1, keyLen: 16})
+		close(done)
+	}()
+	select {
+	case <-done:
+		t.Fatal("hash ran while every slot was taken")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	<-hashSlots
+	held--
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("hash did not run after a slot freed up")
 	}
 }

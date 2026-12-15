@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -338,6 +339,31 @@ func TestLoginRateLimitByEmail(t *testing.T) {
 	wantError(t, r, http.StatusTooManyRequests, "rate_limited")
 	if r.sessionCookie() != nil {
 		t.Error("rate limited login set a cookie")
+	}
+}
+
+func TestLoginRateLimitParallelBurst(t *testing.T) {
+	t.Parallel()
+	srv := testutil.NewTestServer(t)
+	u := createUser(t, srv.Pool, store.HouseholdRoleOwner)
+
+	// All 30 at once: the limit must hold even when no attempt has
+	// finished its password check yet.
+	const n = 30
+	statuses := make(chan int, n)
+	var wg sync.WaitGroup
+	for range n {
+		wg.Go(func() { statuses <- login(t, srv, u.Email, "wrong password!").Status })
+	}
+	wg.Wait()
+	close(statuses)
+
+	counts := map[int]int{}
+	for s := range statuses {
+		counts[s]++
+	}
+	if counts[http.StatusUnauthorized] != 10 || counts[http.StatusTooManyRequests] != n-10 {
+		t.Errorf("statuses = %v, want 10 x 401 and %d x 429", counts, n-10)
 	}
 }
 

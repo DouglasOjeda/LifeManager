@@ -67,6 +67,7 @@ Name 1 to 60 chars trimmed, unique among active accounts (409 `conflict`), type 
 ## Notes from earlier tickets
 
 - **From 007, testing endpoints:** `testutil.NewTestServer(t)` starts the full router (every middleware, real auth) on a fresh schema; `srv.Pool` is its database. `testutil.LoginAs(t, srv, role)` creates a new household with one user of that role, logs in through the API and returns the `lm_session` cookie. Call it twice for the cross household test (A and B). Non GET requests must send `Origin: testutil.AppOrigin`. To get the household id, call `GET /api/v1/auth/me` with the cookie. See `internal/core/auth/api_test.go` for a `send` helper.
+- **From 007 review, do this first:** change `testutil.LoginAs` to insert the session row directly (`auth.NewSessionToken`, then `CreateSession`) instead of logging in through the API. Every real login runs argon2id (64 MB, about 50 ms), and since 007 only two hashes run at once across the process, so endpoint tests that log in a lot will crawl. Keep a real login only in the auth tests.
 - **From 007, handlers:** `auth.LoadSession` already runs on all of `/api/v1`. Wrap reads with `auth.RequireAuth` and writes with `auth.CanWrite`, then read the household with `auth.MustPrincipal(r.Context()).HouseholdID`. `httpx.WithMessage(httpx.ErrNotFound, "...")` sets a custom message while keeping the code.
 
 ## Out of scope

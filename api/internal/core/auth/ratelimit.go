@@ -11,8 +11,8 @@ const (
 	loginWindow      = 15 * time.Minute
 )
 
-// limiter counts failed attempts per key in a fixed window that starts at
-// the first failure. It lives in memory, which is fine with one server.
+// limiter counts login attempts per key in a fixed window that starts at
+// the first attempt. It lives in memory, which is fine with one server.
 type limiter struct {
 	mu        sync.Mutex
 	max       int
@@ -37,26 +37,21 @@ func newLimiter(maxFailures int, window time.Duration, now func() time.Time) *li
 	}
 }
 
-// blocked reports whether any key has used up its failures in the current
-// window.
-func (l *limiter) blocked(keys ...string) bool {
+// reserve counts one attempt against every key, in one locked step, and
+// reports whether it was allowed. When any key has used up its attempts,
+// nothing is counted and it returns false. Counting before the password
+// check is what stops a burst of parallel requests from all getting past
+// the limit.
+func (l *limiter) reserve(keys ...string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
 	l.sweep(now)
 	for _, k := range keys {
 		if b := l.live(k, now); b != nil && b.failures >= l.max {
-			return true
+			return false
 		}
 	}
-	return false
-}
-
-// fail records one failed attempt for every key.
-func (l *limiter) fail(keys ...string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := l.now()
 	for _, k := range keys {
 		b := l.live(k, now)
 		if b == nil {
@@ -64,6 +59,17 @@ func (l *limiter) fail(keys ...string) {
 			l.buckets[k] = b
 		}
 		b.failures++
+	}
+	return true
+}
+
+// refund gives back one attempt reserved for key, for an attempt that
+// turned out not to be a failure.
+func (l *limiter) refund(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if b := l.live(key, l.now()); b != nil && b.failures > 0 {
+		b.failures--
 	}
 }
 

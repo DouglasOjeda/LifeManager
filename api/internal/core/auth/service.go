@@ -86,11 +86,12 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent, ip stri
 	email = strings.TrimSpace(email)
 	emailKey := "email:" + strings.ToLower(email)
 	ipKey := "ip:" + ip
-	if s.limiter.blocked(ipKey, emailKey) {
+	// The attempt counts as a failure from the start; only a successful
+	// login gives it back.
+	if !s.limiter.reserve(ipKey, emailKey) {
 		return "", Principal{}, ErrRateLimited
 	}
 	fail := func() (string, Principal, error) {
-		s.limiter.fail(ipKey, emailKey)
 		return "", Principal{}, ErrInvalidCredentials
 	}
 
@@ -143,6 +144,7 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent, ip stri
 		return "", Principal{}, fmt.Errorf("creating session: %w", err)
 	}
 	s.limiter.reset(emailKey)
+	s.limiter.refund(ipKey)
 
 	return token, Principal{
 		UserID:        user.ID,
