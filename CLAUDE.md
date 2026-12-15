@@ -33,6 +33,7 @@ Personal life management app (budget first, investments and asset maintenance la
 ## Commands
 
 ```
+make help         list every target with a description
 make db-up        start local Postgres (docker compose)
 make migrate      apply migrations to local DB
 make dev          API on :8080, web on :5173
