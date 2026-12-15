@@ -16,6 +16,7 @@ Personal life management app (budget first, investments and asset maintenance la
 - Respect "Out of scope". Do not add features, refactors or libraries the ticket did not ask for. Note good ideas in the PR description instead.
 - Every acceptance criterion must be true before the PR is opened. Run the ticket's test steps and paste the results in the PR description.
 - When done, tick the ticket's box in `docs/tickets/README.md` in the same PR.
+- Follow ups found along the way (review feedback, gaps a later ticket must handle) go into that later ticket's md file under "Notes from earlier tickets", in the same PR. Do not keep them in Claude's memory; the ticket files are the record. Before starting a ticket, read its notes section.
 
 ## Hard rules
 

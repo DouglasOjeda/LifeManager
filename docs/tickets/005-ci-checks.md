@@ -14,11 +14,15 @@ Every PR runs lint and tests for the API and web app automatically. Merging to `
    - Service container `postgres:17` on port 5433 with `lifemanager_test` db, health options.
    - `actions/setup-go` with `go-version-file: api/go.mod` and cache.
    - Steps: `go mod download`, `go tool sqlc diff` (fails if generated code is out of date with queries, which catches forgetting `make sqlc`), `go vet ./...`, `go tool golangci-lint run ./...`, `go test -race ./...` with `TEST_DATABASE_URL` set.
-3. Job `web`: `actions/setup-node` with `node-version-file: .nvmrc` and npm cache, `npm ci`, `npm run lint`, `npx tsc --noEmit`, `npm test -- --run`, `npm run build`.
+3. Job `web`: `actions/setup-node` with `node-version-file: .nvmrc` and npm cache, `npm ci`, `npm run lint`, `npx tsc -b`, `npm test -- --run`, `npm run build`.
 4. Job `terraform` (added now, does little until ticket 014): `hashicorp/setup-terraform`, `terraform fmt -check -recursive infra/terraform`. Skip if the folder has no `.tf` files.
 5. Concurrency group per branch so a new push cancels the old run.
 6. Add `golangci-lint` config `api/.golangci.yml` with a sensible set: `errcheck`, `govet`, `staticcheck`, `unused`, `ineffassign`, `gosec`, `bodyclose`, `errorlint`, `revive`, `sqlclosecheck`.
 7. README badge for CI.
+
+## Notes from earlier tickets
+
+- Type check with `npx tsc -b`, not `npx tsc --noEmit`: with the Vite template's project references, `--noEmit` on the root config checks nothing (see ticket 004 notes).
 
 ## Manual step for Douglas
 

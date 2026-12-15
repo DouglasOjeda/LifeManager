@@ -50,6 +50,10 @@ User JSON: `{"id","email","display_name"}`. Never return `password_hash`.
 - Add `auth.Service` to `server.Deps`. Apply `LoadSession` to the whole `/api/v1` router.
 - Background goroutine in `serve` that runs `DeleteExpiredSessions` once an hour.
 
+## Notes from earlier tickets
+
+- **Client IP:** read it with chi's `middleware.GetClientIP(r.Context())`. Since 003 the router uses `middleware.ClientIPFromRemoteAddr` (in `internal/platform/server/server.go`), not `middleware.RealIP`, which chi deprecated because it trusts any `X-Forwarded-For` a client sends. Locally this is the real client. In prod every request would arrive from Caddy, so ticket 016 must switch to the header CloudFront and Caddy really set. Until then the per IP limit is only meaningful locally; the per email limit works everywhere.
+
 ## Out of scope
 
 Signup, password reset, email verification, household switching, invites, "remember me" toggle, MFA.
