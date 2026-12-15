@@ -44,6 +44,11 @@ Create the private network everything lives in. This costs nothing by itself, wh
 3. Wire it in `envs/prod/main.tf`.
 4. Extend CI `terraform` job (005): `terraform init -backend=false && terraform validate` for `envs/prod` and `bootstrap`, plus `fmt -check`. Optional: add `tflint`.
 
+## Notes from earlier tickets
+
+- From 005: the CI `terraform` job (`.github/workflows/ci.yml`) has a "Look for Terraform files" step that skips everything when `infra/terraform` has no `.tf` files. Once this ticket adds real files, replace that step with the `init -backend=false` and `validate` steps from scope item 4 rather than keeping the skip logic around. `fmt -check -recursive infra/terraform` is already there.
+- From 005: the job name must stay `terraform`, because branch protection on `main` requires a check with that exact name.
+
 ## Out of scope
 
 IPv6, VPC endpoints, flow logs (could be a later learning item; note in README), NAT.
