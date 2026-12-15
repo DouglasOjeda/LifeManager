@@ -46,7 +46,13 @@ ARCHITECTURE.md: "Core vs modules" (rule 4), "Frontend conventions", "Data rules
     - Workbox `navigateFallback: "/index.html"` and `navigateFallbackDenylist: [/^\/api\//]`. Runtime caching: none for `/api`. Precache app assets only.
     - Icons: generate simple placeholder PNGs (192, 512, maskable 512, and `apple-touch-icon.png` 180x180) into `public/`. A plain colored square with "LM" is fine.
     - `index.html`: `<meta name="apple-mobile-web-app-capable" content="yes">`, `apple-mobile-web-app-status-bar-style`, `apple-touch-icon` link, `viewport-fit=cover`.
-11. Makefile: `web` runs `npm run dev`, `test-web` runs `npm test -- --run`, `lint-web` runs `oxlint` (via `npm run lint`) + `tsc --noEmit` + `prettier --check`.
+11. Makefile: `web` runs `npm run dev`, `test-web` runs `npm test -- --run`, `lint-web` runs `oxlint` (via `npm run lint`) + `tsc -b` + `prettier --check`.
+12. Delete `web/README.md` (leftover Vite template text).
+
+## Notes from earlier tickets
+
+- **Type check with `tsc -b`, never `tsc --noEmit`** (found in the 001 review). The Vite template's root `tsconfig.json` has `"files": []` and only project references, so plain `tsc --noEmit` checks nothing: a deliberate type error exited 0. `tsc -b` follows the references and catches it, and both `tsconfig.app.json` and `tsconfig.node.json` already set `noEmit: true`. Step 11 above and ticket 005 are already updated.
+- The linter is oxlint, not ESLint (decided in 001): typescript-eslint does not support TypeScript 7 yet.
 
 ## Out of scope
 

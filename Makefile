@@ -13,8 +13,8 @@ help: ## Show this list of targets
 dev: ## Run the API (:8080) and web app (:5173) together
 	@$(MAKE) -j2 api web
 
-api: ## Run the Go API
-	cd api && go run ./cmd/server
+api: ## Run the Go API on :8080 with hot reload (air)
+	cd api && go tool air
 
 web: ## Run the Vite dev server on :5173
 	cd web && npm run dev

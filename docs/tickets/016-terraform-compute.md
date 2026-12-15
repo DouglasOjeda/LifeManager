@@ -88,6 +88,12 @@ Note: the health check sends the `X-Origin-Verify` header rather than exempting 
 
 Make sure `ORIGIN_VERIFY_SECRET` is enforced in prod (from 003) and that the server trusts `X-Forwarded-For` only from Caddy for the real client IP (used by the login rate limiter).
 
+Notes from earlier tickets:
+
+- **Prod config enforcement is done** (003): with `APP_ENV=prod` the server refuses to start without `APP_ORIGIN` or `ORIGIN_VERIFY_SECRET`.
+- **Client IP still needs this ticket.** `internal/platform/server/server.go` uses chi `middleware.ClientIPFromRemoteAddr`, which in prod would be Caddy's address for every request (one rate limit bucket for everyone). Check which headers actually reach Go through CloudFront and Caddy, then switch to `middleware.ClientIPFromXFFTrustedProxies(n)` or `middleware.ClientIPFromHeader(...)` accordingly. Never go back to `middleware.RealIP` (spoofable). Add a unit test for the chosen setup.
+- **`DATABASE_URL` gap.** `deploy.sh` step 1 writes `DB_SECRET_ARN`, `DB_HOST` and `DB_NAME` into `app.env`, but `config.Load` (003) requires `DATABASE_URL`, so the container would refuse to start. Either have `deploy.sh` read the secret and write `DATABASE_URL`, or extend config to build it from those vars. Ask Douglas which before starting.
+
 ## Out of scope
 
 Load balancer, autoscaling, Fargate, CloudWatch log shipping (029).

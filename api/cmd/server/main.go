@@ -1,35 +1,118 @@
-// Command server is the Life Manager HTTP API. For now it only knows the
-// migrate subcommand; the real server arrives in ticket 003.
+// Command server is the Life Manager HTTP API.
+//
+//	server [serve]   run the HTTP server (default)
+//	server migrate   apply database migrations and exit
 package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
+	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/db"
+	"github.com/DouglasOjeda/LifeManager/api/internal/platform/logging"
+	"github.com/DouglasOjeda/LifeManager/api/internal/platform/server"
+	"github.com/DouglasOjeda/LifeManager/api/internal/store"
 )
 
+const shutdownTimeout = 10 * time.Second
+
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "migrate" {
-		if err := migrate(context.Background()); err != nil {
-			slog.Error("migrate failed", "err", err)
-			os.Exit(1)
-		}
-		return
+	cmd := "serve"
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
 	}
-	fmt.Println("lifemanager api")
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx, cmd); err != nil {
+		slog.Error(cmd+" failed", "err", err)
+		stop()
+		os.Exit(1)
+	}
 }
 
-func migrate(ctx context.Context) error {
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		return fmt.Errorf("DATABASE_URL is not set (copy .env.example to .env)")
-	}
-	if err := db.Migrate(ctx, dsn); err != nil {
+func run(ctx context.Context, cmd string) error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
 		return err
 	}
-	slog.Info("migrations up to date")
+	logger := logging.New(os.Stderr, cfg.IsProd(), cfg.LogLevel)
+	slog.SetDefault(logger)
+
+	switch cmd {
+	case "serve":
+		return serve(ctx, cfg, logger)
+	case "migrate":
+		if err := db.Migrate(ctx, cfg.DatabaseURL); err != nil {
+			return err
+		}
+		logger.Info("migrations up to date")
+		return nil
+	default:
+		return fmt.Errorf("unknown command %q (want serve or migrate)", cmd)
+	}
+}
+
+func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	// Locally the DB is always migrated. In prod, deploys run `migrate`
+	// explicitly before starting the new server.
+	if !cfg.IsProd() {
+		if err := db.Migrate(ctx, cfg.DatabaseURL); err != nil {
+			return err
+		}
+	}
+
+	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("connecting to database: %w", err)
+	}
+	defer pool.Close()
+
+	srv := &http.Server{
+		Addr: cfg.HTTPAddr,
+		Handler: server.NewRouter(server.Deps{
+			Pool:    pool,
+			Queries: store.New(pool),
+			Config:  cfg,
+			Logger:  logger,
+		}),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.Info("listening", "addr", cfg.HTTPAddr, "env", cfg.Env)
+		errCh <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-errCh:
+		return fmt.Errorf("serving: %w", err)
+	case <-ctx.Done():
+	}
+
+	logger.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutting down: %w", err)
+	}
+	if err := <-errCh; !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("serving: %w", err)
+	}
+	logger.Info("stopped")
 	return nil
 }
