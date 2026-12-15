@@ -53,6 +53,10 @@ User JSON: `{"id","email","display_name"}`. Never return `password_hash`.
 ## Notes from earlier tickets
 
 - **Client IP:** read it with chi's `middleware.GetClientIP(r.Context())`. Since 003 the router uses `middleware.ClientIPFromRemoteAddr` (in `internal/platform/server/server.go`), not `middleware.RealIP`, which chi deprecated because it trusts any `X-Forwarded-For` a client sends. Locally this is the real client. In prod every request would arrive from Caddy, so ticket 016 must switch to the header CloudFront and Caddy really set. Until then the per IP limit is only meaningful locally; the per email limit works everywhere.
+- **From 006, store types:** timestamps come out of sqlc as `pgtype.Timestamptz` (there is no `time.Time` override in `sqlc.yaml`), so `CreateSession` and `TouchSession` take `pgtype.Timestamptz{Time: t, Valid: true}`. `user_agent` is `pgtype.Text` and `ip` is `*netip.Addr`.
+- **From 006, session lookup:** `GetSessionByTokenHash` already drops expired sessions and disabled users in SQL (it compares against the database `now()`), and returns `pgx.ErrNoRows` for both. It does not check membership. `GetMembership` returns `pgx.ErrNoRows` when the user is no longer in the session's household; treat that as unauthenticated, not as a 500.
+- **From 006, JSON:** `store.User` has a `password_hash` json tag (sqlc emits tags for every column). Never encode `store.User` directly; map it to the `{"id","email","display_name"}` shape.
+- **From 006, test users:** `testutil.CreateHouseholdWithUser` sets `password_hash` to `testutil.UnusableHash`, which no password matches. `LoginAs` should set a real hash with `UpdateUserPassword` (or create its own session row) before logging in.
 
 ## Out of scope
 

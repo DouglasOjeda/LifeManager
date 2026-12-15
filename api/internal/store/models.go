@@ -3,3 +3,91 @@
 //   sqlc v1.31.1
 
 package store
+
+import (
+	"database/sql/driver"
+	"fmt"
+	"net/netip"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type HouseholdRole string
+
+const (
+	HouseholdRoleOwner  HouseholdRole = "owner"
+	HouseholdRoleEditor HouseholdRole = "editor"
+	HouseholdRoleViewer HouseholdRole = "viewer"
+)
+
+func (e *HouseholdRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = HouseholdRole(s)
+	case string:
+		*e = HouseholdRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for HouseholdRole: %T", src)
+	}
+	return nil
+}
+
+type NullHouseholdRole struct {
+	HouseholdRole HouseholdRole `json:"household_role"`
+	Valid         bool          `json:"valid"` // Valid is true if HouseholdRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullHouseholdRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.HouseholdRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.HouseholdRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullHouseholdRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.HouseholdRole), nil
+}
+
+type Household struct {
+	ID        uuid.UUID          `json:"id"`
+	Name      string             `json:"name"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type HouseholdMember struct {
+	HouseholdID uuid.UUID          `json:"household_id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	Role        HouseholdRole      `json:"role"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type Session struct {
+	ID          uuid.UUID          `json:"id"`
+	TokenHash   []byte             `json:"token_hash"`
+	UserID      uuid.UUID          `json:"user_id"`
+	HouseholdID uuid.UUID          `json:"household_id"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	LastSeenAt  pgtype.Timestamptz `json:"last_seen_at"`
+	UserAgent   pgtype.Text        `json:"user_agent"`
+	Ip          *netip.Addr        `json:"ip"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type User struct {
+	ID           uuid.UUID          `json:"id"`
+	Email        string             `json:"email"`
+	DisplayName  string             `json:"display_name"`
+	PasswordHash string             `json:"password_hash"`
+	DisabledAt   pgtype.Timestamptz `json:"disabled_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
