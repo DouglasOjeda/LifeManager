@@ -23,6 +23,8 @@ Every PR runs lint and tests for the API and web app automatically. Merging to `
 ## Notes from earlier tickets
 
 - Type check with `npx tsc -b`, not `npx tsc --noEmit`: with the Vite template's project references, `--noEmit` on the root config checks nothing (see ticket 004 notes).
+- From 004: `make lint-web` also runs `npx prettier --check .`, so the `web` job should run it too (or just run `make lint-web` and `make test-web`). Prettier uses its defaults (`web/.prettierrc.json` is `{}`); `npm run format` fixes everything.
+- From 004: `.nvmrc` says Node 26, but 004 was built and tested locally on Node 22.18. If the `web` job fails only on Node 26, that is the first thing to check.
 
 ## Manual step for Douglas
 

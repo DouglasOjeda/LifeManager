@@ -24,6 +24,12 @@ ARCHITECTURE.md: "Frontend conventions". API from ticket 007.
 6. `src/core/auth/usePermissions.ts`: `const { canWrite } = usePermissions()` from the `me` role. Later tickets hide add/edit buttons with it. The API still enforces it; this is just UX.
 7. For testing on the phone locally: Vite `server.host: true` so it is reachable on the LAN. Note: cookies on `http://<lan-ip>:5173` work because `Secure` is only set for https origins, but `APP_ORIGIN` must match. Document in README: set `APP_ORIGIN=http://<lan-ip>:5173` in `.env` to test from the phone.
 
+## Notes from earlier tickets
+
+- From 004: all routes live in `web/src/app/routes.tsx`, with one root route that renders `Layout` and holds Home, the enabled modules, Settings and `*`. Wrap that root route with `RequireAuth` and add `/login` as a sibling outside `Layout`.
+- From 004: `web/src/app/Layout.test.tsx` renders `createMemoryRouter(routes)` with no API. Once the guard is in, those tests need `fetch` stubbed so `/auth/me` returns a user, or they will all redirect to `/login`.
+- From 004: `apiFetch` throws `ApiError` with `code: "unexpected_response"` when the body is not the API's JSON error shape (proxy error page, empty body). A network failure is not wrapped: `fetch` rejects with a `TypeError`. The 401 redirect in step 4 can check `err.status === 401`.
+
 ## Out of scope
 
 Password reset UI, signup UI, household switcher.
