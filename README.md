@@ -1,5 +1,7 @@
 # LifeManager
 
+[![CI](https://github.com/DouglasOjeda/LifeManager/actions/workflows/ci.yml/badge.svg)](https://github.com/DouglasOjeda/LifeManager/actions/workflows/ci.yml)
+
 Life Manager is a personal app for running a household's money and stuff. The first module is a budget: expenses and income entered by hand in a few taps, a yearly plan by category, and month and year views against that plan. Investments and asset maintenance come later. It is a Go API with a React PWA (installed on an iPhone home screen), backed by Postgres and deployed to AWS with Terraform.
 
 ## Prerequisites

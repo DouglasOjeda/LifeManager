@@ -31,7 +31,14 @@ func newTestServer(t *testing.T) (*httptest.Server, func()) {
 	return srv, pool.Close
 }
 
-func do(t *testing.T, method, url, origin string) (*http.Response, string) {
+// response is what a test needs from a reply. do reads and closes the body
+// itself, so callers never hold an open *http.Response.
+type response struct {
+	StatusCode int
+	Header     http.Header
+}
+
+func do(t *testing.T, method, url, origin string) (response, string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, url, nil)
 	if err != nil {
@@ -49,7 +56,7 @@ func do(t *testing.T, method, url, origin string) (*http.Response, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return resp, strings.TrimSpace(string(body))
+	return response{StatusCode: resp.StatusCode, Header: resp.Header}, strings.TrimSpace(string(body))
 }
 
 func errorCode(t *testing.T, body string) string {

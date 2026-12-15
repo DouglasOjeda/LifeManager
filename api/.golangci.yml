@@ -1,0 +1,20 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - gosec
+    - bodyclose
+    - errorlint
+    - revive
+    - sqlclosecheck
+  exclusions:
+    generated: strict
+    presets:
+      - comments
+      - std-error-handling

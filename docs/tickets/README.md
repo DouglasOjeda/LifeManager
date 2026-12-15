@@ -27,7 +27,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 002 | [Local Postgres, migrations and sqlc](002-local-postgres-migrations-sqlc.md) | 001 | [x] |
 | 003 | [Go API skeleton](003-api-skeleton.md) | 002 | [x] |
 | 004 | [React PWA shell with module registry](004-web-pwa-shell.md) | 001 | [x] |
-| 005 | [CI checks in GitHub Actions](005-ci-checks.md) | 003, 004 | [ ] |
+| 005 | [CI checks in GitHub Actions](005-ci-checks.md) | 003, 004 | [x] |
 | 006 | [Core schema: users, households, sessions](006-core-schema.md) | 003 | [ ] |
 | 007 | [Auth API: login, logout, me, sessions](007-auth-api.md) | 006 | [ ] |
 | 008 | [lmctl admin CLI](008-lmctl-admin-cli.md) | 007 | [ ] |

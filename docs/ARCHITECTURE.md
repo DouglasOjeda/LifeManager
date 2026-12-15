@@ -177,7 +177,7 @@ There is no public signup. Users and households are created with the `lmctl` adm
 - Go integration tests hit a real Postgres (the `db_test` service in docker compose, port 5433). `platform/testutil` gives each test a fresh schema with migrations applied, and helpers to create a household + user + session. Never mock the database. Because test schemas come and go, Postgres extensions are always created `WITH SCHEMA public` (for example `CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA public;`), and test connections use `search_path = test_<id>, public`.
 - Every endpoint that touches user data gets a test proving a user in household A cannot read or change household B's data.
 - Web: Vitest + Testing Library for components and utilities. `money.ts` must have thorough tests.
-- `make test` runs everything. CI runs `make lint test`.
+- `make test` runs everything. CI (`.github/workflows/ci.yml`) runs the same checks as `make lint test`, plus `sqlc diff` (generated code matches the queries) and Go tests with `-race`.
 
 ## Local development
 

@@ -34,7 +34,7 @@ func main() {
 	defer stop()
 
 	if err := run(ctx, cmd); err != nil {
-		slog.Error(cmd+" failed", "err", err)
+		slog.Error("command failed", "cmd", cmd, "err", err)
 		stop()
 		os.Exit(1)
 	}
