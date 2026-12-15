@@ -21,13 +21,13 @@ Claude Code writes `docs/runbooks/first-deploy.md` and `docs/runbooks/operations
      --entrypoint /app/lmctl <ecr repo>:$(cat /opt/lifemanager/current_tag) \
      create-user --email <email> --name Douglas --household Ojeda
    ```
-5. Log in on desktop at `https://app.<domain>`. Create real accounts with opening balances.
+5. Log in on desktop at `https://app.<domain>`. Create your real accounts (Chase Checking, Amex, ...) and adjust subcategories.
 6. iPhone: open `https://app.<domain>` in Safari, log in, Share → Add to Home Screen. Open from the icon; it should open full screen with no Safari bars. Note: on iOS, installed web apps keep their own cookies separate from Safari, so you may need to log in once more inside the installed app.
 
 ## Runbook: operations (`docs/runbooks/operations.md`)
 
 Short recipes:
-- Open a shell on the server; view app logs (`journalctl -u lifemanager -f` until 028 adds CloudWatch).
+- Open a shell on the server; view app logs (`journalctl -u lifemanager -f` until 029 adds CloudWatch).
 - Run `lmctl` in prod (as above), including `reset-password`.
 - Connect to the prod DB from the laptop with the SSM port forward (015) and `psql`. Get the password with `aws secretsmanager get-secret-value`.
 - Roll back to an earlier image.

@@ -5,30 +5,34 @@
 
 ## Goal
 
-Screens to manage financial accounts and categories. After this, Douglas can set up his real accounts with opening balances, which is the first useful thing the app does.
+Settings screens to manage accounts and subcategories, plus the shared form components and the category picker that quick add (021) will reuse.
 
 ## Context
 
-APIs from 010 and 011. Frontend conventions in ARCHITECTURE.md. Accounts and categories are core, so the code goes in `src/core/accounts` and `src/core/categories`, and the screens live under Settings, but the Budget module also links to them.
+`docs/DESIGN.md` screen "9. Settings". APIs from 010 and 011.
 
 ## Scope
 
 ### Accounts (`/settings/accounts`)
 
-1. `src/core/accounts/api.ts`: `accountKeys`, `useAccounts({includeArchived})`, `useAccount(id)`, `useCreateAccount`, `useUpdateAccount`, `useArchiveAccount`, `useUnarchiveAccount`. Mutations invalidate `accountKeys.all`.
-2. List screen: grouped by type (Cash and Checking, Savings, Credit Cards, Other). Each row: name, institution + last4 in small text, `formatCents(current_balance_cents)`. Credit card negative balances shown as "$1,234.56 owed" in a neutral color, not red. Totals row at the bottom: "Net" = sum of all balances. Toggle to show archived.
-3. Add/edit as a bottom sheet on mobile, modal on desktop. Fields: name, type (select), institution, last4, opening balance (text input using `parseDollarsToCents`, `inputMode="decimal"`), opening balance date (native date input). For credit cards, add helper text: "Enter what you owe as a positive number." and negate it before sending, so the sign convention stays right without the user thinking about it. Write a unit test for this.
-4. Archive with a confirm step.
+- `src/core/accounts/api.ts`: `accountKeys`, `useAccounts({includeArchived})`, create, update, archive, unarchive hooks. Mutations invalidate `accountKeys.all`.
+- List grouped by type. Each row: name, type, `•••• 1234` if last4. Add/edit in a bottom sheet (modal on desktop): name, type, last4. Archive with confirm. Toggle to show archived.
 
 ### Categories (`/settings/categories`)
 
-1. `src/core/categories/api.ts` with the same pattern. Also export `useCategoryOptions(kind?)` that flattens the tree into `{id, label: "Food › Groceries", kind}` for select inputs (leaf categories only). Transactions and budgets will use this.
-2. Screen: three sections (Expense, Income, Transfer). Groups as headers, children listed under each. Tap to rename inline. "Add category" under each group, "Add group" per section. Archive with confirm.
-3. Reorder: up/down buttons are fine (no drag and drop needed in iteration 1).
+- `src/core/categories/api.ts` with the same pattern.
+- `useCategoryOptions({kind, includeArchived})`: flattens the tree into `{id, label: "Food › Groceries", parentId, parentName, kind, planPeriod}` for pickers. Subcategories only.
+- Screen: each parent as a section header (tap the name to rename). Under it, its subcategories with a "Yearly" badge where `plan_period = yearly`. "Add subcategory" at the bottom of each section. Tap a subcategory to edit: name, parent (move), "Plan this yearly" switch, archive.
+- Reorder with up/down buttons (no drag and drop).
+- No delete anywhere. Parents show no archive control.
 
-### Shared UI
+### Shared UI in `src/core/ui/`
 
-Put reusable pieces in `src/core/ui/`: `Button`, `TextField`, `MoneyField` (wraps parse/format), `Select`, `DateField`, `Sheet` (bottom sheet / modal), `ConfirmDialog`, `EmptyState`, `ErrorBanner`. Keep them simple Tailwind components; no component library.
+`Button`, `TextField`, `MoneyField` (uses `parseDollarsToCents` and `formatCents`, `inputMode="decimal"`, font size at least 16px so iOS does not zoom), `Select`, `DateField`, `Sheet` (bottom sheet on mobile, modal on desktop), `ConfirmDialog`, `Toast` (with an optional action button, used for Undo in 021), `EmptyState`, `ErrorBanner`. Plain Tailwind, no component library.
+
+### `CategoryPicker` in `src/core/categories/`
+
+Searchable list grouped by parent, subcategories only, filtered by kind, excludes archived. Used by quick add, recurring and plan screens.
 
 ### Permissions
 
@@ -36,17 +40,17 @@ Hide add/edit/archive controls when `canWrite` is false.
 
 ### Nav
 
-Settings page gets links: Accounts, Categories, Profile (name + logout from 009).
+Settings page links: Accounts, Categories, Profile (from 009). Recurring is added in 027.
 
 ## Out of scope
 
-Drag and drop, icons/colors for categories, account detail page with transactions (021).
+Drag and drop, icons/colors.
 
 ## Acceptance criteria
 
-- [ ] Can create Checking, Savings and a Credit Card with opening balances; list shows the right totals and credit card shows "owed".
-- [ ] Editing and archiving work and the list updates without a refresh.
-- [ ] Category tree shows the seeded defaults; can add, rename, reorder and archive.
-- [ ] Logged in as a viewer (create one with `lmctl`), no write controls appear.
-- [ ] Vitest tests: `MoneyField` parsing, credit card sign flip, `useCategoryOptions` flattening.
+- [ ] Can add Chase Checking, Amex (credit card, last4) and see Cash from the seed.
+- [ ] Category screen shows the 11 seeded parents; can rename a parent, add/rename/move/archive subcategories, toggle yearly.
+- [ ] No way to delete or archive a parent in the UI.
+- [ ] Viewer sees no write controls.
+- [ ] Vitest: `MoneyField` parsing, `useCategoryOptions` flattening and filtering, `CategoryPicker` search.
 - [ ] Usable at 390px.

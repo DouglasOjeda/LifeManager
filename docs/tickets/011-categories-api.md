@@ -1,11 +1,15 @@
-# 011: Categories API with defaults
+# 011: Categories API: fixed parents, user subcategories
 
 **Depends on:** 007
 **Phase:** Core
 
 ## Goal
 
-A two level category tree (group → category, for example "Housing" → "Rent") per household, with a sensible default set, so transactions and budgets have something to point at. Lives in `core` because asset maintenance costs (car repair) will reuse categories later.
+Two level categories. The app seeds fixed parent categories that can be renamed but never added to or deleted. Douglas creates subcategories under them. Every expense and every plan amount uses a subcategory. Fixed parents keep months comparable even when subcategories change.
+
+## Context
+
+Read `docs/DESIGN.md` sections "Concepts", "Parent categories" and "Archiving". Lives in `core` so later modules can reuse categories.
 
 ## Data model
 
@@ -13,79 +17,83 @@ Migration `00004_core_categories.sql`:
 
 ```sql
 -- +goose Up
-CREATE TYPE category_kind AS ENUM ('expense', 'income', 'transfer');
+CREATE TYPE category_kind AS ENUM ('expense', 'income');
+CREATE TYPE plan_period AS ENUM ('monthly', 'yearly');
 
 CREATE TABLE categories (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   household_id UUID NOT NULL REFERENCES households(id),
   parent_id    UUID REFERENCES categories(id),
-  name         TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+  slug         TEXT,                 -- stable key for fixed parents: 'food', 'housing', ... NULL for subcategories
+  name         TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
   kind         category_kind NOT NULL,
+  plan_period  plan_period NOT NULL DEFAULT 'monthly',  -- only meaningful on subcategories
   sort_order   INT NOT NULL DEFAULT 0,
   archived_at  TIMESTAMPTZ,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((parent_id IS NULL) = (slug IS NOT NULL))     -- parents have a slug, subcategories do not
 );
 CREATE INDEX categories_household_idx ON categories(household_id);
-CREATE UNIQUE INDEX categories_name_uniq
-  ON categories(household_id, COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'::uuid), lower(name))
-  WHERE archived_at IS NULL;
+CREATE UNIQUE INDEX categories_parent_slug_uniq ON categories(household_id, slug) WHERE slug IS NOT NULL;
+CREATE UNIQUE INDEX categories_sub_name_uniq
+  ON categories(household_id, parent_id, lower(name)) WHERE parent_id IS NOT NULL AND archived_at IS NULL;
 
 -- +goose Down
 DROP TABLE categories;
+DROP TYPE plan_period;
 DROP TYPE category_kind;
 ```
 
-Rules enforced in the service (not the DB):
-- Max depth 2. A category whose parent has a parent is rejected.
-- A child's `kind` must equal its parent's `kind`.
-- Transactions and budgets point at child categories only (leaf). Groups are for display and roll ups. Enforce this in ticket 020 and 025; document it here.
-- `transfer` kind is for moving money between your own accounts (paying the credit card from checking). Transfer categories are excluded from spending and income totals everywhere.
+## Rules (enforced in the service)
+
+- Parents are only created by `SeedDefaults`. The API can rename a parent and reorder parents, nothing else. Archiving a parent → 400.
+- A subcategory must have a parent. Its `kind` is copied from the parent (clients do not send kind). Depth is exactly 2.
+- A subcategory can move to a different parent of the same kind. Its past expenses move with it (they point at the subcategory). That is fine and expected.
+- `plan_period` can be changed on a subcategory. Changing it does not delete plan rows; the plan ticket (022) defines how each period is read.
+- Archived subcategories are excluded from pickers but still returned when `include_archived=true`. The month view (024) includes them when they have activity or plan in that month.
 
 ## Defaults
 
-`internal/core/categories/defaults.go` holds a Go slice of groups and children. `SeedDefaults(ctx, householdID)` inserts them in one transaction and is idempotent (does nothing if the household already has any categories). Call it from `lmctl create-user` when it creates a new household (update ticket 008's code).
+`internal/core/categories/defaults.go`, seeded by `SeedDefaults(ctx, householdID)` in one transaction, idempotent (does nothing if parents exist). Call it from `lmctl create-user` for a new household (small update to ticket 008's code).
 
-Suggested defaults:
+| Parent (slug) | Kind | Starter subcategories |
+| --- | --- | --- |
+| Housing (`housing`) | expense | Rent/Mortgage, Home Maintenance, Home Insurance |
+| Food (`food`) | expense | Groceries, Restaurants, Coffee |
+| Transportation (`transportation`) | expense | Gas, Car Maintenance, Car Insurance (yearly), Parking/Tolls |
+| Utilities (`utilities`) | expense | Electric, Water, Internet, Phone |
+| Health (`health`) | expense | Medical, Pharmacy, Fitness |
+| Personal (`personal`) | expense | Clothing, Haircut, Subscriptions |
+| Entertainment (`entertainment`) | expense | Going Out, Hobbies, Travel |
+| Giving (`giving`) | expense | Gifts, Charity |
+| Savings (`savings`) | expense | Emergency Fund, General Savings |
+| Other (`other`) | expense | Miscellaneous |
+| Income (`income`) | income | Paycheck, Other Income |
 
-- **Income** (income): Paycheck, Interest, Refunds, Other Income
-- **Housing** (expense): Mortgage/Rent, Utilities, Internet, Home Maintenance, Home Insurance
-- **Transportation** (expense): Fuel, Car Insurance, Car Maintenance, Parking/Tolls
-- **Food** (expense): Groceries, Restaurants, Coffee
-- **Personal** (expense): Clothing, Health, Haircut, Subscriptions
-- **Pets** (expense): Pet Food, Vet
-- **Fun** (expense): Entertainment, Hobbies, Travel, Gifts
-- **Financial** (expense): Fees, Taxes
-- **Other** (expense): Uncategorized Expense
-- **Transfers** (transfer): Credit Card Payment, Transfer Between Accounts, Savings Contribution
+Order in the table is the default `sort_order`. "Car Insurance" starts with `plan_period = yearly` as an example.
 
 ## Endpoints (`/api/v1/categories`)
 
 | Method | Path | Role | Notes |
 | --- | --- | --- | --- |
-| GET | `/` | any | Returns a tree: `{"items":[{"id","name","kind","sort_order","archived","children":[...]}]}`. `?include_archived=true` optional. |
-| POST | `/` | owner, editor | `name`, `kind`, `parent_id?`. |
-| PATCH | `/{id}` | owner, editor | `name`, `sort_order`, `parent_id` (move). Kind cannot change if the category has transactions (check added in 020; for now allow). |
-| POST | `/{id}/archive` | owner, editor | Archiving a group archives its children. |
-| POST | `/{id}/unarchive` | owner, editor | |
-| POST | `/reorder` | owner, editor | `{"ids": [...]}` sets `sort_order` by array position for siblings. |
+| GET | `/` | any | Tree: `{"items":[{"id","slug","name","kind","sort_order","children":[{"id","name","kind","plan_period","sort_order","archived"}]}]}`. `?include_archived=true`. |
+| POST | `/` | write | Create subcategory: `name`, `parent_id`, `plan_period?` |
+| PATCH | `/{id}` | write | Parent: `name`, `sort_order` only. Subcategory: `name`, `parent_id`, `plan_period`, `sort_order`. |
+| POST | `/{id}/archive` | write | Subcategories only |
+| POST | `/{id}/unarchive` | write | |
 
-## Code layout
-
-`internal/core/categories/` same shape as accounts: service, handlers, routes, defaults, tests. Queries in `db/queries/categories.sql`. Build the tree in Go from a flat list (one query).
+Build the tree in Go from one flat query.
 
 ## Out of scope
 
-Category rules / auto categorization, icons and colors (maybe later), deleting categories.
+Icons and colors, deleting, more than two levels, user created parents.
 
 ## Tests (required)
 
-- Seed creates the full tree once; calling twice does not duplicate.
-- Depth 3 rejected; mismatched kind rejected; duplicate sibling name → 409.
-- Tree endpoint returns groups with sorted children.
+- Seed creates 11 parents with starters; calling twice creates nothing.
+- Creating a parent (no `parent_id`) → 400; subcategory under a subcategory → 400; kind copied from parent.
+- Renaming a parent works; archiving a parent → 400.
+- Duplicate active subcategory name under the same parent → 409; allowed after archive; allowed under a different parent.
+- Moving a subcategory to a parent of the other kind → 400.
 - Cross household 404s and list isolation; viewer 403 on writes.
-
-## Acceptance criteria
-
-- [ ] All tests pass.
-- [ ] A household created by `lmctl` has the default categories.

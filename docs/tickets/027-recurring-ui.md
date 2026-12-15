@@ -1,0 +1,35 @@
+# 027: Recurring expenses UI
+
+**Depends on:** 025, 026
+**Phase:** Budget
+
+## Goal
+
+Manage recurring rules and confirm pending ones with one tap.
+
+## Context
+
+`docs/DESIGN.md` screen "8. Recurring" and the pending card on screen 1.
+
+## Scope
+
+1. **Settings → Recurring** (`/settings/recurring`): list of rules showing name, amount, `Food › Groceries`, account, schedule in words ("Monthly on the 1st", "Yearly on Mar 15", "Monthly on the last day" for 31), mode badge (Auto / Confirm), paused state. Tap to edit in a sheet: name, amount, subcategory (`CategoryPicker`), account, cadence, day (and month for yearly), mode, start date, optional end date. Pause/resume and delete (confirm dialog explains that past expenses stay).
+2. **Make recurring from an expense:** on the expense detail (021), a "Make recurring" action opens the rule sheet prefilled from that expense (day from its date, mode Confirm).
+3. **Pending card on the month screen:** "2 recurring to confirm ›". Opens a sheet listing each pending item: name, amount, due date, with buttons **Confirm** (one tap), **Edit** (opens amount/date/account then confirm) and **Skip**. Confirming removes the item and updates the month numbers.
+4. **Detail screen:** show "Recurring: Rent" linking to the rule.
+
+### Data
+
+`src/modules/budget/recurring/api.ts`: rule hooks, `usePendingRecurring()`, `useConfirmOccurrence`, `useSkipOccurrence`. Confirm/skip invalidate month, year and transaction queries.
+
+## Out of scope
+
+Push notifications for due items.
+
+## Acceptance criteria
+
+- [ ] Create "Rent $1,500 monthly on the 1st, Auto": it appears in the month automatically.
+- [ ] Create "Netflix $15.49 monthly, Confirm": it shows in the pending card; one tap confirms it.
+- [ ] Edit then confirm with a different amount works.
+- [ ] Viewer sees rules and pending items read only.
+- [ ] Vitest: schedule wording, rule form validation (yearly needs a month).

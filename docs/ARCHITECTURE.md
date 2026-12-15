@@ -1,6 +1,6 @@
 # Life Manager Architecture
 
-This is the source of truth for how the app is built. Tickets in `docs/tickets/` refer back to this file. If a ticket and this file disagree, this file wins unless the ticket says it is changing a rule here (and then the ticket must update this file too).
+This is the source of truth for how the app is built. `docs/DESIGN.md` covers what the budget module looks like and how it behaves. Tickets in `docs/tickets/` refer back to this file. If a ticket and this file disagree, this file wins unless the ticket says it is changing a rule here (and then the ticket must update this file too).
 
 ## What the app is
 
@@ -8,7 +8,7 @@ A personal life management app for one household (Douglas and Rayna). It is a "m
 
 | Module | Status | What it does |
 | --- | --- | --- |
-| Budget | Iteration 1 | Accounts, transactions, CSV import from banks, monthly budgets |
+| Budget | Iteration 1 | Hand entered expenses and income, yearly plan, month and year views, recurring expenses |
 | Investments | Later | Holdings, contributions, performance |
 | Assets | Later | House, car and other assets, maintenance schedules and history |
 
@@ -42,6 +42,7 @@ Go tools (`sqlc`, `goose`, `golangci-lint`) are pinned with the `tool` directive
 ├── docker-compose.yml         Local Postgres (and test Postgres)
 ├── docs/
 │   ├── ARCHITECTURE.md        This file
+│   ├── DESIGN.md              Budget screens and rules
 │   └── tickets/               Iteration plans, one file per ticket
 ├── api/                       Go backend (module: github.com/DouglasOjeda/LifeManager/api)
 │   ├── cmd/
@@ -57,13 +58,14 @@ Go tools (`sqlc`, `goose`, `golangci-lint`) are pinned with the `tool` directive
 │   │   ├── core/              Shared by all modules
 │   │   │   ├── auth/          users, sessions, login, middleware
 │   │   │   ├── household/     households, members, roles
-│   │   │   ├── accounts/      financial accounts (checking, credit card, ...)
-│   │   │   └── categories/    category tree
+│   │   │   ├── accounts/      accounts as labels (checking, credit card, cash)
+│   │   │   └── categories/    fixed parents + user subcategories
 │   │   └── modules/
 │   │       └── budget/
-│   │           ├── transactions/
-│   │           ├── imports/   CSV import
-│   │           └── budgets/   monthly budget lines
+│   │           ├── transactions/  expenses and income
+│   │           ├── plan/          yearly plan amounts
+│   │           ├── overview/      month and year aggregates
+│   │           └── recurring/     recurring rules and occurrences
 │   ├── sqlc.yaml
 │   └── Dockerfile
 ├── web/                       React frontend
@@ -106,11 +108,15 @@ Rules:
 
 **IDs.** `UUID` primary keys with `DEFAULT gen_random_uuid()`. Never expose sequential integers.
 
-**Time.** Timestamps are `TIMESTAMPTZ`, stored in UTC. Calendar dates with no time (transaction date, budget month) are `DATE`. Budget months are stored as the first day of the month (`2026-12-01`).
+**Time.** Timestamps are `TIMESTAMPTZ`, stored in UTC. Calendar dates with no time (expense date, recurring due date) are `DATE`. Plans are stored by `year` + `month` numbers. "Today" is computed in `APP_TIMEZONE` (default `America/Chicago`) through an injectable clock so tests can fix the date.
 
 **Tenancy.** Every row of user data has a `household_id UUID NOT NULL REFERENCES households(id)`. Every query that reads or writes user data filters by `household_id`, and the household id comes from the session, never from the request body or URL. This is the single most important security rule in the app. Tests must cover it (see "Testing").
 
 **Audit columns.** Every user data table has `created_at TIMESTAMPTZ NOT NULL DEFAULT now()` and `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`. `updated_at` is set by the query on update (no triggers). Tables where it matters also have `created_by UUID REFERENCES users(id)`.
+
+**Categories.** Two levels only. Parents are seeded and fixed (renamable, never created or deleted by users); every expense, plan amount and recurring rule points at a subcategory. See DESIGN.md.
+
+**Accounts.** Labels only in iteration 1: no balances. See DESIGN.md "Accounts: labels only, on purpose".
 
 **Deletes.** Accounts and categories are archived (`archived_at TIMESTAMPTZ NULL`), not deleted, because transactions point at them. Transactions are hard deleted.
 
@@ -224,4 +230,4 @@ Rough monthly cost once running: EC2 t4g.small ~$12, RDS db.t4g.micro ~$12 to $1
 
 ## Out of scope for iteration 1
 
-Bank sync (Plaid), split transactions, auto categorization rules, recurring transactions, multi currency, attachments/receipts, reports beyond the dashboard, household switching, invites by email, password reset by email (reset with `lmctl` instead), offline writes.
+CSV import and bank sync (manual entry is the point), account balances and transfers, budget rollover, split transactions, weekly/biweekly recurring, multi currency, attachments/receipts, text search, charts, household switching, invites by email, password reset by email (reset with `lmctl` instead), offline writes.

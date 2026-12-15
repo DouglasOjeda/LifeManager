@@ -90,7 +90,7 @@ Make sure `ORIGIN_VERIFY_SECRET` is enforced in prod (from 003) and that the ser
 
 ## Out of scope
 
-Load balancer, autoscaling, Fargate, CloudWatch log shipping (028).
+Load balancer, autoscaling, Fargate, CloudWatch log shipping (029).
 
 ## Acceptance criteria
 

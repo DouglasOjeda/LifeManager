@@ -1,0 +1,50 @@
+# 021: Quick add, expense detail and edit UI
+
+**Depends on:** 012, 020
+**Phase:** Budget
+
+## Goal
+
+The most important UX in the app: log an expense on the iPhone in about three taps plus the amount. Also the expense detail screen with edit and delete.
+
+## Context
+
+`docs/DESIGN.md` screens "4. Expense detail" and "5. Quick add", and principle 1. Read them before starting.
+
+## Scope
+
+### Data layer `src/modules/budget/transactions/api.ts`
+
+`transactionKeys` (`all`, `list(filters)`, `detail(id)`, `hints(kind)`), `useTransactions(filters)` (`useInfiniteQuery`), `useTransaction(id)`, `useEntryHints(kind)`, `useCreateTransaction`, `useUpdateTransaction`, `useDeleteTransaction`. Every mutation invalidates `transactionKeys.all` and `["budget","month"]` and `["budget","year"]` prefixes (those keys are created in 025 and 028; invalidating a key nobody uses yet is harmless).
+
+### Quick add sheet (`QuickAddSheet`)
+
+- Global floating **+** button (bottom right, above the tab bar, 56px) on every budget screen. Opens a bottom sheet instantly (no route change, no spinner: hints are prefetched when the app loads).
+- Layout top to bottom: Expense | Income toggle (Expense default); amount (`MoneyField`, autofocus, decimal keypad); subcategory chips from `top_categories` (6 chips + "More…" which opens `CategoryPicker`); a compact row with Account (defaults to `last_account_by_category[selected]`, else `last_account_id`, else first account), Date (Today / Yesterday / pick), and Description (optional text); Save button; "Refund" small toggle when Expense.
+- Selecting a chip and having an amount enables Save. Enter on the amount field also saves if a chip is selected.
+- When opened from a parent or subcategory screen (025), preselect that subcategory (pass it as a prop).
+- On save: close the sheet, show a toast "Saved $45.12 · Groceries" with **Undo** (deletes it) for 5 seconds. Optimistically update the month query if easy; otherwise invalidation is fine as long as the month screen refreshes within a moment.
+- Errors stay in the sheet with the message; nothing typed is lost.
+- iOS details: the sheet must sit above the keyboard (use `visualViewport` resize, test on a real iPhone), inputs at 16px+ font, tap targets 44px+.
+
+### Expense detail `/budget/expenses/:id`
+
+Big amount (refunds shown with a "Refund" label), description, then rows: Date (`Wed, Dec 3, 2026`), Category (`Food › Groceries`), Account, Notes, Recurring (hidden until 026). Buttons Edit and Delete (confirm). Edit opens the quick add sheet filled in, including Notes, which appears only in edit mode and in the "More" area.
+
+### Temporary list
+
+Until 025 builds drilldown, add a simple `/budget/expenses` page listing this month's entries (newest first) linking to detail, so this ticket is testable end to end. 025 replaces it.
+
+## Out of scope
+
+Payee/description autocomplete (iteration 2), receipts, Siri/Shortcuts.
+
+## Acceptance criteria
+
+- [ ] On a real iPhone (installed PWA), logging a $5 coffee takes: tap +, type 5, tap Coffee, tap Save. Four taps, done in under 5 seconds.
+- [ ] Account defaults to the one last used for that subcategory.
+- [ ] Undo in the toast removes the entry.
+- [ ] Detail shows everything listed above; edit and delete work and lists update.
+- [ ] Income toggle shows income subcategories and saves positive amounts.
+- [ ] Viewer sees no + button, no Edit/Delete.
+- [ ] Vitest: default account logic, Save enable rules, refund toggle only for expenses, Undo calls delete.
