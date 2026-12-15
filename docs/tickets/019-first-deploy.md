@@ -1,0 +1,42 @@
+# 019: First production deploy and iPhone install [manual]
+
+**Depends on:** 012, 018
+**Phase:** AWS
+
+## Goal
+
+The app (login, accounts, categories) is live at `https://app.<domain>`, Douglas has a real user in prod, and the app is installed on his iPhone home screen. This is the midway milestone: everything after this ships to the phone on every merge.
+
+Claude Code writes `docs/runbooks/first-deploy.md` and `docs/runbooks/operations.md`, and fixes anything found during the run. Douglas runs the steps.
+
+## Runbook: first deploy
+
+1. `cd infra/terraform/envs/prod && terraform apply` (everything from 014 to 018 if not applied yet).
+2. Set GitHub repo variables from `terraform output` (list from 018). Create the `production` environment in repo settings.
+3. Merge any PR (or run `deploy.yml` with "Run workflow") and watch it go green.
+4. Create the prod user:
+   ```
+   aws ssm start-session --target <instance id> --profile lifemanager
+   sudo docker run --rm -it --network lm --env-file /opt/lifemanager/app.env \
+     --entrypoint /app/lmctl <ecr repo>:$(cat /opt/lifemanager/current_tag) \
+     create-user --email <email> --name Douglas --household Ojeda
+   ```
+5. Log in on desktop at `https://app.<domain>`. Create your real accounts (Chase Checking, Amex, ...) and adjust subcategories.
+6. iPhone: open `https://app.<domain>` in Safari, log in, Share → Add to Home Screen. Open from the icon; it should open full screen with no Safari bars. Note: on iOS, installed web apps keep their own cookies separate from Safari, so you may need to log in once more inside the installed app.
+
+## Runbook: operations (`docs/runbooks/operations.md`)
+
+Short recipes:
+- Open a shell on the server; view app logs (`journalctl -u lifemanager -f` until 029 adds CloudWatch).
+- Run `lmctl` in prod (as above), including `reset-password`.
+- Connect to the prod DB from the laptop with the SSM port forward (015) and `psql`. Get the password with `aws secretsmanager get-secret-value`.
+- Roll back to an earlier image.
+- Stop everything to save money (stop EC2, stop RDS; RDS auto starts again after 7 days) and what that breaks.
+- Rough monthly cost and where to see it (Billing → Cost Explorer).
+
+## Acceptance criteria
+
+- [ ] Douglas can log in on the installed iPhone app and see his accounts.
+- [ ] The installed app opens standalone (no Safari UI) with the LM icon.
+- [ ] A trivial UI change merged to `main` shows up on the phone after reopening the app (service worker auto update).
+- [ ] Both runbooks committed and accurate (fix them during the run if a step was wrong).
