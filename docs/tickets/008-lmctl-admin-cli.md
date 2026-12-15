@@ -24,6 +24,12 @@ A small admin command line tool to create users and households, add members, res
 5. Makefile target `lmctl` that runs `go run ./cmd/lmctl $(args)`.
 6. Update README "Getting started" with: `make db-up && make migrate && make lmctl args="create-user --email ... --name Douglas --household Ojeda"`.
 
+## Notes from earlier tickets
+
+- **From 006:** `set-role` needs queries that do not exist yet: lock a household's owners and update a member's role. Add them to `api/db/queries/households.sql` and run `make sqlc`. A transaction alone does not stop the race: two runs demoting two different owners can each count two owners under the default isolation and both commit, leaving zero. Inside one transaction, first lock the owner rows with `SELECT user_id FROM household_members WHERE household_id = $1 AND role = 'owner' FOR UPDATE` (Postgres does not allow `FOR UPDATE` with `count(*)`, so count the returned rows in Go), then refuse if the target is the only owner, then update. A second run waits on the lock and sees the first run's change.
+- **From 006:** `DisableUser` only touches users that are not already disabled, so running `disable-user` twice keeps the first `disabled_at`. It still has to delete sessions with `DeleteSessionsForUser`.
+- **From 006:** `ListHouseholdMembers` takes one household. `list-users` across all households needs its own query.
+
 ## Out of scope
 
 Any web UI for these actions.
