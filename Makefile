@@ -24,16 +24,16 @@ test: test-api test-web ## Run all tests
 test-api: ## Run Go tests
 	cd api && go test ./...
 
-test-web: ## Run web tests
-	@echo "web tests added in ticket 004"
+test-web: ## Run web tests (Vitest, once)
+	cd web && npm test -- --run
 
 lint: lint-api lint-web ## Run all linters
 
 lint-api: ## Run go vet and golangci-lint
 	cd api && go vet ./... && go tool golangci-lint run ./...
 
-lint-web: ## Run the web linter
-	cd web && npm run lint
+lint-web: ## Run oxlint, the TypeScript check and Prettier on the web app
+	cd web && npm run lint && npx tsc -b && npx prettier --check .
 
 build: ## Build the API binary (api/bin/server) and the web app (web/dist)
 	cd api && go build -o bin/server ./cmd/server
