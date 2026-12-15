@@ -39,6 +39,7 @@ Until 025 builds drilldown, add a simple `/budget/expenses` page listing this mo
 ## Notes from earlier tickets
 
 - From 004: `parseDollarsToCents` (`web/src/lib/money.ts`) parses what was typed and nothing more. It returns `0` for `"0"`, accepts `"12."` and `".5"`, and returns a negative number for `"-4.20"` or `"(4.20)"`. `MoneyField` and the quick add form must decide the sign from the Expense/Income/Refund toggles, and must reject `0` and typed negatives themselves.
+- From the 004 review: switch the service worker from auto update to a "tap to update" prompt. Today `vite.config.ts` uses `registerType: "autoUpdate"`, so when a new version deploys the open app reloads itself, and a half typed expense is lost. Rare, but it hits the most important screen. Change it to `registerType: "prompt"`. Then use `useRegisterSW` from `virtual:pwa-register/react` (add `vite-plugin-pwa/react` to `types` in `tsconfig.app.json`) to show a small "New version available, tap to update" banner in the shell, which calls `updateServiceWorker(true)`. Never reload while the quick add sheet is open. Add a test that the banner shows when `needRefresh` is true.
 
 ## Out of scope
 
