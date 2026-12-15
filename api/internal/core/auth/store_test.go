@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/testutil"
@@ -22,7 +21,7 @@ func createSession(t *testing.T, pool *pgxpool.Pool, token string, userID, house
 		TokenHash:   hash[:],
 		UserID:      userID,
 		HouseholdID: householdID,
-		ExpiresAt:   pgtype.Timestamptz{Time: expiresAt, Valid: true},
+		ExpiresAt:   expiresAt,
 	})
 	if err != nil {
 		t.Fatalf("CreateSession: %v", err)

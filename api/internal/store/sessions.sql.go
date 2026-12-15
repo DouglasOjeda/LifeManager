@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 	"net/netip"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,12 +21,12 @@ RETURNING id, token_hash, user_id, household_id, expires_at, last_seen_at, user_
 `
 
 type CreateSessionParams struct {
-	TokenHash   []byte             `json:"token_hash"`
-	UserID      uuid.UUID          `json:"user_id"`
-	HouseholdID uuid.UUID          `json:"household_id"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
-	UserAgent   pgtype.Text        `json:"user_agent"`
-	Ip          *netip.Addr        `json:"ip"`
+	TokenHash   []byte      `json:"token_hash"`
+	UserID      uuid.UUID   `json:"user_id"`
+	HouseholdID uuid.UUID   `json:"household_id"`
+	ExpiresAt   time.Time   `json:"expires_at"`
+	UserAgent   pgtype.Text `json:"user_agent"`
+	Ip          *netip.Addr `json:"ip"`
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
@@ -94,23 +95,26 @@ SELECT
   s.last_seen_at,
   s.created_at,
   u.email,
-  u.display_name
+  u.display_name,
+  h.name AS household_name
 FROM sessions s
 JOIN users u ON u.id = s.user_id
+JOIN households h ON h.id = s.household_id
 WHERE s.token_hash = $1
   AND s.expires_at > now()
   AND u.disabled_at IS NULL
 `
 
 type GetSessionByTokenHashRow struct {
-	ID          uuid.UUID          `json:"id"`
-	UserID      uuid.UUID          `json:"user_id"`
-	HouseholdID uuid.UUID          `json:"household_id"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
-	LastSeenAt  pgtype.Timestamptz `json:"last_seen_at"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	Email       string             `json:"email"`
-	DisplayName string             `json:"display_name"`
+	ID            uuid.UUID `json:"id"`
+	UserID        uuid.UUID `json:"user_id"`
+	HouseholdID   uuid.UUID `json:"household_id"`
+	ExpiresAt     time.Time `json:"expires_at"`
+	LastSeenAt    time.Time `json:"last_seen_at"`
+	CreatedAt     time.Time `json:"created_at"`
+	Email         string    `json:"email"`
+	DisplayName   string    `json:"display_name"`
+	HouseholdName string    `json:"household_name"`
 }
 
 // token_hash is sha256 of the cookie token; the raw token is never stored.
@@ -128,6 +132,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (
 		&i.CreatedAt,
 		&i.Email,
 		&i.DisplayName,
+		&i.HouseholdName,
 	)
 	return i, err
 }
@@ -139,9 +144,9 @@ WHERE id = $1
 `
 
 type TouchSessionParams struct {
-	ID         uuid.UUID          `json:"id"`
-	LastSeenAt pgtype.Timestamptz `json:"last_seen_at"`
-	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+	ID         uuid.UUID `json:"id"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
 }
 
 func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) error {
