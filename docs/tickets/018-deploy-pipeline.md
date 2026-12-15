@@ -52,6 +52,11 @@ Every merge to `main` that passes CI deploys the API (build image, push to ECR, 
 3. Non secret config as GitHub **variables** (not secrets): `AWS_DEPLOY_ROLE_ARN`, `ECR_REPOSITORY_URL`, `EC2_INSTANCE_ID`, `WEB_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`. Document how to set them from `terraform output`.
 4. Terraform is NOT applied in CI. Infra changes stay manual for now (note in README; automating plan on PR is a later learning step).
 
+## Notes from earlier tickets
+
+- From 005: `ci.yml` has `concurrency: group: ci-${{ github.head_ref || github.ref }}` with `cancel-in-progress: true`. In a workflow called with `workflow_call`, the `github` context is the caller's, so on a push to `main` the standalone CI run (it also triggers on `push` to `main`) and the CI run nested in `deploy.yml` land in the same group `ci-refs/heads/main` and cancel each other, which would cancel the deploy. Fix it here: either drop the `push: main` trigger from `ci.yml` (the deploy runs CI anyway), or put `${{ github.workflow }}` in the group. Also give `deploy.yml` its own concurrency group with `cancel-in-progress: false`, so a second merge never kills a deploy halfway through migrations.
+- From 005: `ci.yml` sets top level `permissions: contents: read`. The deploy jobs need `id-token: write` on their own job; a called workflow cannot get more permissions than its caller grants.
+
 ## Out of scope
 
 Rollback automation (document the manual rollback: run `deploy.sh <previous sha>`), staging environment, Terraform in CI.
