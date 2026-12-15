@@ -1,0 +1,39 @@
+# Go binaries and build output
+/api/bin/
+/api/tmp/
+/api/server
+/api/lmctl
+*.exe
+*.test
+*.out
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Coverage
+coverage/
+coverage.out
+*.coverprofile
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# Logs
+*.log
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
