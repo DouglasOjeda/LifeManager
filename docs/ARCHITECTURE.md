@@ -145,7 +145,7 @@ There is no public signup. Users and households are created with the `lmctl` adm
   ```json
   {"error": {"code": "validation_failed", "message": "amount_cents is required", "fields": {"amount_cents": "required"}}}
   ```
-  Codes: `validation_failed` (400), `unauthenticated` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `rate_limited` (429), `internal` (500). Never leak SQL errors or stack traces to the client; log them.
+  Codes: `validation_failed` (400), `unauthenticated` (401), `forbidden` (403), `not_found` (404), `method_not_allowed` (405), `conflict` (409), `rate_limited` (429), `internal` (500). Never leak SQL errors or stack traces to the client; log them.
 - Not found vs forbidden: a resource in another household returns `404`, not `403`, so ids cannot be probed.
 - Pagination: keyset (cursor) for transactions. `limit` defaults to 50, max 200. Cursor is an opaque base64 string.
 - Handlers are thin: decode, validate, call a service function, encode. Business logic lives in a service struct per package, which takes `*store.Queries` (or a tx) and is unit testable.
