@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/server"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/testutil"
@@ -20,11 +21,13 @@ const appOrigin = "http://localhost:5173"
 func newTestServer(t *testing.T) (*httptest.Server, func()) {
 	t.Helper()
 	pool := testutil.NewTestDB(t)
+	q := store.New(pool)
 	h := server.NewRouter(server.Deps{
 		Pool:    pool,
-		Queries: store.New(pool),
+		Queries: q,
 		Config:  config.Config{AppOrigin: appOrigin},
 		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Auth:    auth.NewService(q),
 	})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)

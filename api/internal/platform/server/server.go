@@ -6,12 +6,14 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/httpx"
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
@@ -27,6 +29,7 @@ type Deps struct {
 	Queries *store.Queries
 	Config  config.Config
 	Logger  *slog.Logger
+	Auth    *auth.Service
 }
 
 // NewRouter returns the app's HTTP handler.
@@ -52,15 +55,17 @@ func NewRouter(d Deps) http.Handler {
 			httpx.NoStore,
 			httpx.OriginVerify(d.Config.OriginVerifySecret),
 			httpx.OriginCheck(d.Config.AppOrigin),
+			auth.LoadSession(d.Auth),
 		)
 		r.NotFound(notFound)
 		r.MethodNotAllowed(methodNotAllowed)
 
 		r.Get("/health", health(d.Queries))
 
-		// Core routes mount here (ticket 007 onward), for example:
-		//   r.Mount("/auth", auth.Routes(...))
-		// Modules mount under their own prefix:
+		r.Mount("/auth", auth.Routes(d.Auth, strings.HasPrefix(d.Config.AppOrigin, "https://")))
+
+		// Other core routes mount here too. Modules mount under their own
+		// prefix:
 		//   r.Mount("/budget", budget.Routes(deps))
 	})
 	return r

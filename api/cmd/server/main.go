@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/db"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/logging"
@@ -22,7 +23,10 @@ import (
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
 )
 
-const shutdownTimeout = 10 * time.Second
+const (
+	shutdownTimeout        = 10 * time.Second
+	sessionCleanupInterval = time.Hour
+)
 
 func main() {
 	cmd := "serve"
@@ -77,13 +81,19 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	queries := store.New(pool)
+	authSvc := auth.NewService(queries)
+	// Stops when ctx is cancelled on shutdown.
+	go authSvc.RunSessionCleanup(ctx, sessionCleanupInterval)
+
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.NewRouter(server.Deps{
 			Pool:    pool,
-			Queries: store.New(pool),
+			Queries: queries,
 			Config:  cfg,
 			Logger:  logger,
+			Auth:    authSvc,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

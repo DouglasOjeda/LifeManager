@@ -15,9 +15,11 @@ SELECT
   s.last_seen_at,
   s.created_at,
   u.email,
-  u.display_name
+  u.display_name,
+  h.name AS household_name
 FROM sessions s
 JOIN users u ON u.id = s.user_id
+JOIN households h ON h.id = s.household_id
 WHERE s.token_hash = $1
   AND s.expires_at > now()
   AND u.disabled_at IS NULL;

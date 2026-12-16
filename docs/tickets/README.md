@@ -29,7 +29,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 004 | [React PWA shell with module registry](004-web-pwa-shell.md) | 001 | [x] |
 | 005 | [CI checks in GitHub Actions](005-ci-checks.md) | 003, 004 | [x] |
 | 006 | [Core schema: users, households, sessions](006-core-schema.md) | 003 | [x] |
-| 007 | [Auth API: login, logout, me, sessions](007-auth-api.md) | 006 | [ ] |
+| 007 | [Auth API: login, logout, me, sessions](007-auth-api.md) | 006 | [x] |
 | 008 | [lmctl admin CLI](008-lmctl-admin-cli.md) | 007 | [ ] |
 | 009 | [Login screen and protected routes](009-auth-ui.md) | 004, 007 | [ ] |
 | 010 | [Accounts API (labels only)](010-accounts-api.md) | 007 | [ ] |

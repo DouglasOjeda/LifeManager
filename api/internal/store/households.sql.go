@@ -7,9 +7,9 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addHouseholdMember = `-- name: AddHouseholdMember :one
@@ -81,12 +81,12 @@ ORDER BY hm.created_at, hm.user_id
 `
 
 type ListHouseholdMembersRow struct {
-	UserID      uuid.UUID          `json:"user_id"`
-	Email       string             `json:"email"`
-	DisplayName string             `json:"display_name"`
-	Role        HouseholdRole      `json:"role"`
-	DisabledAt  pgtype.Timestamptz `json:"disabled_at"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UserID      uuid.UUID     `json:"user_id"`
+	Email       string        `json:"email"`
+	DisplayName string        `json:"display_name"`
+	Role        HouseholdRole `json:"role"`
+	DisabledAt  *time.Time    `json:"disabled_at"`
+	CreatedAt   time.Time     `json:"created_at"`
 }
 
 func (q *Queries) ListHouseholdMembers(ctx context.Context, householdID uuid.UUID) ([]ListHouseholdMembersRow, error) {
@@ -125,10 +125,10 @@ ORDER BY hm.created_at, hm.household_id
 `
 
 type ListMembershipsForUserRow struct {
-	HouseholdID   uuid.UUID          `json:"household_id"`
-	HouseholdName string             `json:"household_name"`
-	Role          HouseholdRole      `json:"role"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	HouseholdID   uuid.UUID     `json:"household_id"`
+	HouseholdName string        `json:"household_name"`
+	Role          HouseholdRole `json:"role"`
+	CreatedAt     time.Time     `json:"created_at"`
 }
 
 // Oldest first. In iteration 1 the session uses the first row.

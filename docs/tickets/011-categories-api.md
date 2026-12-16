@@ -85,6 +85,11 @@ Order in the table is the default `sort_order`. "Car Insurance" starts with `pla
 
 Build the tree in Go from one flat query.
 
+## Notes from earlier tickets
+
+- **From 007, testing endpoints:** `testutil.NewTestServer(t)` starts the full router (every middleware, real auth) on a fresh schema; `srv.Pool` is its database. `testutil.LoginAs(t, srv, role)` creates a new household with one user of that role, logs in through the API and returns the `lm_session` cookie. Call it twice for the cross household test (A and B). Non GET requests must send `Origin: testutil.AppOrigin`. To get the household id, call `GET /api/v1/auth/me` with the cookie. See `internal/core/auth/api_test.go` for a `send` helper.
+- **From 007, handlers:** `auth.LoadSession` already runs on all of `/api/v1`. Wrap reads with `auth.RequireAuth` and writes with `auth.CanWrite`, then read the household with `auth.MustPrincipal(r.Context()).HouseholdID`. `httpx.WithMessage(httpx.ErrNotFound, "...")` sets a custom message while keeping the code.
+
 ## Out of scope
 
 Icons and colors, deleting, more than two levels, user created parents.

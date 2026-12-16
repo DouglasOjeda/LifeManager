@@ -8,6 +8,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"net/netip"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -57,37 +58,37 @@ func (ns NullHouseholdRole) Value() (driver.Value, error) {
 }
 
 type Household struct {
-	ID        uuid.UUID          `json:"id"`
-	Name      string             `json:"name"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type HouseholdMember struct {
-	HouseholdID uuid.UUID          `json:"household_id"`
-	UserID      uuid.UUID          `json:"user_id"`
-	Role        HouseholdRole      `json:"role"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	HouseholdID uuid.UUID     `json:"household_id"`
+	UserID      uuid.UUID     `json:"user_id"`
+	Role        HouseholdRole `json:"role"`
+	CreatedAt   time.Time     `json:"created_at"`
 }
 
 type Session struct {
-	ID          uuid.UUID          `json:"id"`
-	TokenHash   []byte             `json:"token_hash"`
-	UserID      uuid.UUID          `json:"user_id"`
-	HouseholdID uuid.UUID          `json:"household_id"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
-	LastSeenAt  pgtype.Timestamptz `json:"last_seen_at"`
-	UserAgent   pgtype.Text        `json:"user_agent"`
-	Ip          *netip.Addr        `json:"ip"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ID          uuid.UUID   `json:"id"`
+	TokenHash   []byte      `json:"token_hash"`
+	UserID      uuid.UUID   `json:"user_id"`
+	HouseholdID uuid.UUID   `json:"household_id"`
+	ExpiresAt   time.Time   `json:"expires_at"`
+	LastSeenAt  time.Time   `json:"last_seen_at"`
+	UserAgent   pgtype.Text `json:"user_agent"`
+	Ip          *netip.Addr `json:"ip"`
+	CreatedAt   time.Time   `json:"created_at"`
 }
 
 type User struct {
-	ID           uuid.UUID          `json:"id"`
-	Email        string             `json:"email"`
-	DisplayName  string             `json:"display_name"`
-	PasswordHash string             `json:"password_hash"`
-	DisabledAt   pgtype.Timestamptz `json:"disabled_at"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ID           uuid.UUID  `json:"id"`
+	Email        string     `json:"email"`
+	DisplayName  string     `json:"display_name"`
+	PasswordHash string     `json:"password_hash"`
+	DisabledAt   *time.Time `json:"disabled_at"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
