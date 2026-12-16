@@ -98,7 +98,7 @@ describe("LoginPage", () => {
     await fillAndSubmit("douglas@example.com", "wrong password!");
 
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toBe("invalid email or password");
+    expect(alert.textContent).toBe("Invalid email or password");
     expect(screen.getByLabelText("Password")).toBeTruthy();
   });
 
@@ -114,7 +114,7 @@ describe("LoginPage", () => {
     await fillAndSubmit("douglas@example.com", "wrong password!");
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "too many failed login attempts, try again later",
+      "Too many failed login attempts, try again later",
     );
   });
 

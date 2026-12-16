@@ -17,7 +17,10 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
-      {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
+      {import.meta.env.DEV && (
+        // Top right, so the button does not cover the tab bar on a phone.
+        <ReactQueryDevtools initialIsOpen={false} buttonPosition="top-right" />
+      )}
     </QueryClientProvider>
   </StrictMode>,
 );

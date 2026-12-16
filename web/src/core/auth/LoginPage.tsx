@@ -111,9 +111,10 @@ export function LoginPage() {
 
 function loginErrorMessage(err: Error): string {
   // The API's messages are written for people ("invalid email or password",
-  // "too many failed login attempts, try again later"), so show them as is.
+  // "too many failed login attempts, try again later") but start lowercase,
+  // Go style, so capitalize the first letter for display.
   if (err instanceof ApiError && err.code !== "unexpected_response") {
-    return err.message;
+    return err.message.charAt(0).toUpperCase() + err.message.slice(1);
   }
   if (err instanceof ApiError) {
     return "Something went wrong on the server. Try again in a moment.";
