@@ -16,8 +16,12 @@ Go tools (`sqlc`, `goose`, `golangci-lint`) are pinned in `api/go.mod` and run w
 ## Getting started
 
 ```
-make help   # list every command
+cp .env.example .env
+make db-up && make migrate
+make lmctl args="create-user --email you@example.com --name Douglas --household Ojeda"
 make dev    # API on :8080, web on :5173
 ```
+
+`create-user` asks for the password twice (12 to 128 characters) and creates the household with you as its owner. There is no signup page: users, households, roles, password resets and disabling a user all go through `lmctl`. Run `make lmctl args=help` for every command, and `make help` for every make target.
 
 See `CLAUDE.md` and `docs/` (`ARCHITECTURE.md`, `DESIGN.md`, `tickets/`) for how the app is built and planned.
