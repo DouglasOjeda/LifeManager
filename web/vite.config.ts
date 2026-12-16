@@ -50,11 +50,14 @@ export default defineConfig({
     },
   },
   server: {
+    // Listen on the LAN too, so the app can be tried on a phone at
+    // http://<lan-ip>:5173 (see README, "Testing on your phone").
+    host: true,
     port: 5173,
     strictPort: true,
     proxy: {
-      // Keep the Origin header as http://localhost:5173 so it matches
-      // APP_ORIGIN and passes the API's CSRF check.
+      // Keep the browser's Origin header (http://localhost:5173, or the LAN
+      // address on a phone) so it can match APP_ORIGIN for the CSRF check.
       "/api": { target: "http://localhost:8080", changeOrigin: false },
     },
   },

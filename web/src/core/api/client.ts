@@ -3,6 +3,20 @@
 
 const API_BASE = "/api/v1";
 
+let unauthorizedHandler: (() => void) | null = null;
+
+/**
+ * Sets what happens when the session is gone: any request answered with 401
+ * calls this handler (and still throws). The auth guard registers one that
+ * clears cached data and goes to /login. Pass null to remove it.
+ *
+ * Requests under /auth/ never call it: /auth/me treats a 401 as "logged
+ * out", /auth/login as a wrong password, /auth/logout as already logged out.
+ */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   /**
@@ -36,7 +50,8 @@ export interface ApiFetchOptions extends Omit<RequestInit, "body"> {
 
 /**
  * Calls the API at /api/v1 + path and returns the parsed JSON body.
- * Throws ApiError on any non 2xx response.
+ * Throws ApiError on any non 2xx response. A 401 also calls the handler from
+ * setUnauthorizedHandler.
  */
 export async function apiFetch<T>(
   path: string,
@@ -57,6 +72,9 @@ export async function apiFetch<T>(
   const text = await response.text();
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith("/auth/")) {
+      unauthorizedHandler?.();
+    }
     throw toApiError(response, text);
   }
   if (text === "") {

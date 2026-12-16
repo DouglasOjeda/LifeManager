@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiFetch } from "./client";
+import { ApiError, apiFetch, setUnauthorizedHandler } from "./client";
 
 function mockFetch(response: Response) {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response);
@@ -26,6 +26,7 @@ async function catchApiError(promise: Promise<unknown>): Promise<ApiError> {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  setUnauthorizedHandler(null);
 });
 
 describe("apiFetch", () => {
@@ -143,5 +144,56 @@ describe("apiFetch", () => {
 
     expect(err.status).toBe(200);
     expect(err.code).toBe("unexpected_response");
+  });
+});
+
+describe("apiFetch 401 handling", () => {
+  const unauthenticated = () =>
+    jsonResponse(401, {
+      error: { code: "unauthenticated", message: "authentication required" },
+    });
+
+  it("calls the unauthorized handler on a 401 and still throws", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    mockFetch(unauthenticated());
+
+    const err = await catchApiError(apiFetch("/accounts"));
+
+    expect(err.status).toBe(401);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["/auth/me", "/auth/login", "/auth/logout"])(
+    "leaves a 401 from %s to its caller",
+    async (path) => {
+      const handler = vi.fn();
+      setUnauthorizedHandler(handler);
+      mockFetch(unauthenticated());
+
+      await catchApiError(apiFetch(path, { method: "POST" }));
+
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not call the handler for other errors", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    mockFetch(
+      jsonResponse(403, { error: { code: "forbidden", message: "forbidden" } }),
+    );
+
+    await catchApiError(apiFetch("/accounts"));
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("works with no handler set", async () => {
+    mockFetch(unauthenticated());
+
+    const err = await catchApiError(apiFetch("/accounts"));
+
+    expect(err.status).toBe(401);
   });
 });
