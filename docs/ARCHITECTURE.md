@@ -190,7 +190,7 @@ make test         # all tests
 make lint         # all linters
 ```
 
-`lmctl` creates the first user: `go run ./cmd/lmctl create-user --email you@example.com --household "Ojeda" --role owner`.
+`lmctl` creates the first user: `make lmctl args="create-user --email you@example.com --name Douglas --household Ojeda"` (role defaults to `owner`).
 
 ## Deployment (AWS)
 

@@ -5,7 +5,7 @@
 export
 
 .PHONY: help dev api web test test-api test-web lint lint-api lint-web build \
-	db-up db-down db-reset db-shell migrate migration sqlc
+	db-up db-down db-reset db-shell migrate migration sqlc lmctl
 
 help: ## Show this list of targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -62,3 +62,6 @@ migration: ## Create a new migration: make migration name=add_things
 
 sqlc: ## Regenerate api/internal/store from SQL
 	cd api && go tool sqlc generate
+
+lmctl: ## Run the admin CLI: make lmctl args="list-users"
+	cd api && go run ./cmd/lmctl $(args)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addHouseholdMember = `-- name: AddHouseholdMember :one
@@ -54,6 +55,23 @@ func (q *Queries) CreateHousehold(ctx context.Context, name string) (Household, 
 	return i, err
 }
 
+const getHousehold = `-- name: GetHousehold :one
+SELECT id, name, created_at, updated_at FROM households
+WHERE id = $1
+`
+
+func (q *Queries) GetHousehold(ctx context.Context, id uuid.UUID) (Household, error) {
+	row := q.db.QueryRow(ctx, getHousehold, id)
+	var i Household
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getMembership = `-- name: GetMembership :one
 SELECT role FROM household_members
 WHERE user_id = $1 AND household_id = $2
@@ -70,6 +88,61 @@ func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (H
 	var role HouseholdRole
 	err := row.Scan(&role)
 	return role, err
+}
+
+const listAllUsersWithMemberships = `-- name: ListAllUsersWithMemberships :many
+SELECT
+  u.id AS user_id,
+  u.email,
+  u.display_name,
+  u.disabled_at,
+  h.id AS household_id,
+  h.name AS household_name,
+  hm.role
+FROM users u
+LEFT JOIN household_members hm ON hm.user_id = u.id
+LEFT JOIN households h ON h.id = hm.household_id
+ORDER BY h.name NULLS LAST, h.id, u.email
+`
+
+type ListAllUsersWithMembershipsRow struct {
+	UserID        uuid.UUID         `json:"user_id"`
+	Email         string            `json:"email"`
+	DisplayName   string            `json:"display_name"`
+	DisabledAt    *time.Time        `json:"disabled_at"`
+	HouseholdID   uuid.NullUUID     `json:"household_id"`
+	HouseholdName pgtype.Text       `json:"household_name"`
+	Role          NullHouseholdRole `json:"role"`
+}
+
+// Admin only (lmctl list-users): every user across every household. A user
+// with no membership still shows, with NULL household columns.
+func (q *Queries) ListAllUsersWithMemberships(ctx context.Context) ([]ListAllUsersWithMembershipsRow, error) {
+	rows, err := q.db.Query(ctx, listAllUsersWithMemberships)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAllUsersWithMembershipsRow{}
+	for rows.Next() {
+		var i ListAllUsersWithMembershipsRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Email,
+			&i.DisplayName,
+			&i.DisabledAt,
+			&i.HouseholdID,
+			&i.HouseholdName,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listHouseholdMembers = `-- name: ListHouseholdMembers :many
@@ -155,4 +228,53 @@ func (q *Queries) ListMembershipsForUser(ctx context.Context, userID uuid.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockHouseholdOwners = `-- name: LockHouseholdOwners :many
+SELECT user_id FROM household_members
+WHERE household_id = $1 AND role = 'owner'
+FOR UPDATE
+`
+
+// Locks every owner row of the household until the transaction ends, so two
+// concurrent demotions cannot both see a second owner and leave none.
+// Postgres does not allow FOR UPDATE with count(*), so callers count rows.
+func (q *Queries) LockHouseholdOwners(ctx context.Context, householdID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockHouseholdOwners, householdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateMemberRole = `-- name: UpdateMemberRole :execrows
+UPDATE household_members
+SET role = $3
+WHERE household_id = $1 AND user_id = $2
+`
+
+type UpdateMemberRoleParams struct {
+	HouseholdID uuid.UUID     `json:"household_id"`
+	UserID      uuid.UUID     `json:"user_id"`
+	Role        HouseholdRole `json:"role"`
+}
+
+func (q *Queries) UpdateMemberRole(ctx context.Context, arg UpdateMemberRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateMemberRole, arg.HouseholdID, arg.UserID, arg.Role)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
