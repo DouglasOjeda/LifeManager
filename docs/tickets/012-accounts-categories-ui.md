@@ -42,6 +42,13 @@ Hide add/edit/archive controls when `canWrite` is false.
 
 Settings page links: Accounts, Categories, Profile (from 009). Recurring is added in 027.
 
+## Notes from earlier tickets
+
+- From 009: `usePermissions()` is in `web/src/core/auth/usePermissions.ts` and returns `{ canWrite }` (true for owner and editor). The top bar already shows a "Read only" badge for viewers.
+- From 009: Settings (`web/src/app/pages/SettingsPage.tsx`) has a Profile card (name, email, household, role, Log out) and a placeholder card. Turn it into the links list: move the Profile card behind the Profile link or keep it at the top, and replace the placeholder with the Accounts and Categories links. `SettingsPage.test.tsx` covers logout; keep it passing.
+- From 009: a 401 from any API call (except `/auth/*`) clears the query cache and sends the user to `/login?next=<page>`. Screens do not need their own 401 handling.
+- From 009: for screen tests, `web/src/test/renderApp.tsx` renders the real routes with a fresh query cache. Use `stubSession({ loggedIn: true, extra: { "GET /accounts": () => jsonResponse(200, ...) } })` to stub the API; any request without a handler fails the test.
+
 ## Out of scope
 
 Drag and drop, icons/colors.

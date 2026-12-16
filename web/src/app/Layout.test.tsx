@@ -1,13 +1,13 @@
-import { render, screen, within } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { renderApp, stubLoggedIn, testMe } from "@/test/renderApp";
 import { modules } from "./modules";
-import { routes } from "./routes";
 
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<RouterProvider router={router} />);
-  return router;
+/** Renders the app logged in and waits for the shell to show. */
+async function renderAt(path: string) {
+  const result = renderApp(path);
+  await screen.findAllByRole("navigation", { name: "Main" });
+  return result;
 }
 
 // The sidebar and the tab bar are both in the DOM; CSS picks one by width.
@@ -15,9 +15,13 @@ function navs() {
   return screen.getAllByRole("navigation", { name: "Main" });
 }
 
+beforeEach(() => {
+  stubLoggedIn();
+});
+
 describe("Layout", () => {
-  it("shows Home, enabled modules and Settings as links in both navs", () => {
-    renderAt("/");
+  it("shows Home, enabled modules and Settings as links in both navs", async () => {
+    await renderAt("/");
 
     expect(navs()).toHaveLength(2);
     for (const nav of navs()) {
@@ -32,8 +36,8 @@ describe("Layout", () => {
     }
   });
 
-  it("shows disabled modules greyed out as coming soon, not as links", () => {
-    renderAt("/");
+  it("shows disabled modules greyed out as coming soon, not as links", async () => {
+    await renderAt("/");
 
     for (const nav of navs()) {
       for (const name of ["Investments", "Assets"]) {
@@ -45,8 +49,8 @@ describe("Layout", () => {
     }
   });
 
-  it("builds nav from the registry", () => {
-    renderAt("/");
+  it("builds nav from the registry", async () => {
+    await renderAt("/");
 
     const sidebarText = navs()[0]?.textContent ?? "";
     for (const m of modules) {
@@ -57,19 +61,19 @@ describe("Layout", () => {
   it.each([
     ["/", "Home", "Welcome"],
     ["/budget", "Budget", "Budget coming soon"],
-    ["/settings", "Settings", "Accounts, categories"],
+    ["/settings", "Settings", "Accounts and categories"],
     ["/nope", "Not found", "Page not found"],
     ["/budget/nope", "Not found", "Page not found"],
     ["/investments", "Not found", "Page not found"],
-  ])("renders %s with title %s", (path, title, text) => {
-    renderAt(path);
+  ])("renders %s with title %s", async (path, title, text) => {
+    await renderAt(path);
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
     expect(screen.getByText(text, { exact: false })).toBeTruthy();
   });
 
-  it("marks the current module as active", () => {
-    renderAt("/budget");
+  it("marks the current module as active", async () => {
+    await renderAt("/budget");
 
     for (const nav of navs()) {
       const link = within(nav).getByRole("link", { name: "Budget" });
@@ -77,5 +81,22 @@ describe("Layout", () => {
       const home = within(nav).getByRole("link", { name: "Home" });
       expect(home.getAttribute("aria-current")).toBeNull();
     }
+  });
+
+  it("shows no Read only badge for an owner or editor", async () => {
+    await renderAt("/");
+
+    expect(screen.queryByText("Read only")).toBeNull();
+  });
+
+  it("shows a Read only badge in the top bar for a viewer", async () => {
+    stubLoggedIn({
+      ...testMe,
+      household: { ...testMe.household, role: "viewer" },
+    });
+    await renderAt("/");
+
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("Read only")).toBeTruthy();
   });
 });

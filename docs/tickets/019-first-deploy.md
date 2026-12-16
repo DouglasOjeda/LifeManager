@@ -34,6 +34,10 @@ Short recipes:
 - Stop everything to save money (stop EC2, stop RDS; RDS auto starts again after 7 days) and what that breaks.
 - Rough monthly cost and where to see it (Billing → Cost Explorer).
 
+## Notes from earlier tickets
+
+- From 009: password autofill was checked on the iPhone over the LAN (`http://<lan-ip>:5173`), and Bitwarden offered to save and fill the login. Over plain http on a bare IP it only filled after a tap. Recheck on `https://app.<domain>`, both in Safari and in the installed PWA: save the login under the real domain and confirm the password manager suggests it on its own.
+
 ## Acceptance criteria
 
 - [ ] Douglas can log in on the installed iPhone app and see his accounts.
