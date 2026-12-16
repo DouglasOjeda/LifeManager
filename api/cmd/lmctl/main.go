@@ -343,7 +343,32 @@ func readNewPassword() (string, error) {
 	return pw, nil
 }
 
+// promptHidden reads one line with echo off. main's signal context catches
+// Ctrl-C to cancel database work, which would leave ReadPassword waiting
+// for Enter. So while the prompt is open, Ctrl-C turns echo back on and
+// exits here instead, the way any other password prompt behaves.
 func promptHidden(fd int, prompt string) (string, error) {
+	state, err := term.GetState(fd)
+	if err != nil {
+		return "", fmt.Errorf("reading terminal state: %w", err)
+	}
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	done := make(chan struct{})
+	defer func() {
+		signal.Stop(sigs)
+		close(done)
+	}()
+	go func() {
+		select {
+		case <-sigs:
+			_ = term.Restore(fd, state)
+			fmt.Fprintln(os.Stderr)
+			os.Exit(130)
+		case <-done:
+		}
+	}()
+
 	fmt.Fprint(os.Stderr, prompt)
 	b, err := term.ReadPassword(fd)
 	fmt.Fprintln(os.Stderr)
