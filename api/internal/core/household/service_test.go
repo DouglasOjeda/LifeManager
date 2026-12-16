@@ -95,6 +95,14 @@ func TestCreateUserThenLogIn(t *testing.T) {
 	if !strings.HasPrefix(hash, "$argon2id$") || strings.Contains(hash, goodPassword) {
 		t.Errorf("password_hash = %q, want an argon2id hash", hash)
 	}
+
+	// A new household starts with one "Cash" account so quick add works.
+	if n := count(t, srv.Pool, "SELECT count(*) FROM financial_accounts WHERE household_id = $1", u.HouseholdID); n != 1 {
+		t.Errorf("%d accounts in the new household, want 1", n)
+	}
+	if n := count(t, srv.Pool, "SELECT count(*) FROM financial_accounts WHERE household_id = $1 AND name = 'Cash' AND type = 'cash' AND archived_at IS NULL", u.HouseholdID); n != 1 {
+		t.Errorf("no active Cash account of type cash in the new household")
+	}
 }
 
 func TestCreateUserInExistingHousehold(t *testing.T) {
@@ -121,6 +129,10 @@ func TestCreateUserInExistingHousehold(t *testing.T) {
 	}
 	if n := count(t, pool, "SELECT count(*) FROM households"); n != 1 {
 		t.Errorf("%d households, want 1 (no new one)", n)
+	}
+	// Joining a household seeds nothing.
+	if n := count(t, pool, "SELECT count(*) FROM financial_accounts"); n != 0 {
+		t.Errorf("%d accounts, want 0 when joining an existing household", n)
 	}
 }
 

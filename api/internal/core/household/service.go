@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
 )
@@ -124,6 +125,11 @@ func (s *Service) CreateUser(ctx context.Context, p CreateUserParams) (CreatedUs
 			household, err = q.CreateHousehold(ctx, p.HouseholdName)
 			if err != nil {
 				return fmt.Errorf("creating household: %w", err)
+			}
+			// Same transaction: a failed seed rolls back the household
+			// and the user too.
+			if err := accounts.SeedDefaults(ctx, q, household.ID); err != nil {
+				return err
 			}
 		} else {
 			household, err = q.GetHousehold(ctx, p.HouseholdID)

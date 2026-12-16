@@ -25,6 +25,7 @@ CREATE TABLE financial_accounts (
   name         TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
   type         financial_account_type NOT NULL,
   last4        TEXT CHECK (last4 ~ '^[0-9]{4}$'),
+  currency     CHAR(3) NOT NULL DEFAULT 'USD',  -- ARCHITECTURE.md "Currency"; not in the API yet
   sort_order   INT NOT NULL DEFAULT 0,
   archived_at  TIMESTAMPTZ,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),

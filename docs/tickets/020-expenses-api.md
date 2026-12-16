@@ -94,6 +94,11 @@ If there is not enough history (new user), fill `top_categories` with the first 
 - `original_cents`: only on non refund expenses, must be greater than `amount_cents`, same $1M bound. Send `null` in PATCH to clear it. Changing to an income category or a refund clears it or returns 400 (pick 400, explicit is better).
 - Trim text fields.
 
+## Notes from earlier tickets
+
+- **From 010, account checks:** `GetFinancialAccount` filters by household and returns archived accounts too (`ArchivedAt` set), which is what you want for showing an old expense. For the "not archived on create" rule, check `ArchivedAt == nil` after the lookup, or add a query that filters both. A missing row (another household's id) should be a 400 on `account_id`, not a 404.
+- **From 010, tests:** `testutil.LoginAs` inserts the session directly, so endpoint tests can log in as often as needed. `accounts.SeedDefaults(ctx, q, householdID)` gives a test household its Cash account in one call.
+
 ## Out of scope
 
 Recurring (026), splits, attachments, search by text (iteration 2), balances.

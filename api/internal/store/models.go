@@ -14,6 +14,51 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type FinancialAccountType string
+
+const (
+	FinancialAccountTypeChecking   FinancialAccountType = "checking"
+	FinancialAccountTypeSavings    FinancialAccountType = "savings"
+	FinancialAccountTypeCreditCard FinancialAccountType = "credit_card"
+	FinancialAccountTypeCash       FinancialAccountType = "cash"
+	FinancialAccountTypeOther      FinancialAccountType = "other"
+)
+
+func (e *FinancialAccountType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = FinancialAccountType(s)
+	case string:
+		*e = FinancialAccountType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for FinancialAccountType: %T", src)
+	}
+	return nil
+}
+
+type NullFinancialAccountType struct {
+	FinancialAccountType FinancialAccountType `json:"financial_account_type"`
+	Valid                bool                 `json:"valid"` // Valid is true if FinancialAccountType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullFinancialAccountType) Scan(value interface{}) error {
+	if value == nil {
+		ns.FinancialAccountType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.FinancialAccountType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullFinancialAccountType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.FinancialAccountType), nil
+}
+
 type HouseholdRole string
 
 const (
@@ -55,6 +100,19 @@ func (ns NullHouseholdRole) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.HouseholdRole), nil
+}
+
+type FinancialAccount struct {
+	ID          uuid.UUID            `json:"id"`
+	HouseholdID uuid.UUID            `json:"household_id"`
+	Name        string               `json:"name"`
+	Type        FinancialAccountType `json:"type"`
+	Last4       pgtype.Text          `json:"last4"`
+	Currency    string               `json:"currency"`
+	SortOrder   int32                `json:"sort_order"`
+	ArchivedAt  *time.Time           `json:"archived_at"`
+	CreatedAt   time.Time            `json:"created_at"`
+	UpdatedAt   time.Time            `json:"updated_at"`
 }
 
 type Household struct {

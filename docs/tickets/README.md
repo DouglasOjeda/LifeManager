@@ -32,7 +32,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 007 | [Auth API: login, logout, me, sessions](007-auth-api.md) | 006 | [x] |
 | 008 | [lmctl admin CLI](008-lmctl-admin-cli.md) | 007 | [x] |
 | 009 | [Login screen and protected routes](009-auth-ui.md) | 004, 007 | [x] |
-| 010 | [Accounts API (labels only)](010-accounts-api.md) | 007 | [ ] |
+| 010 | [Accounts API (labels only)](010-accounts-api.md) | 007 | [x] |
 | 011 | [Categories API: fixed parents, user subcategories](011-categories-api.md) | 007 | [ ] |
 | 012 | [Accounts and categories settings UI](012-accounts-categories-ui.md) | 009, 010, 011 | [ ] |
 | 013 | [AWS bootstrap: account, billing alarm, state bucket, domain](013-aws-bootstrap.md) **[manual]** | none (can start any time) | [ ] |
