@@ -24,7 +24,9 @@ export function apiError(status: number, code: string, message: string) {
 export const unauthenticated = () =>
   apiError(401, "unauthenticated", "authentication required");
 
-type Handler = (init: RequestInit | undefined) => Response | Promise<Response>;
+export type Handler = (
+  init: RequestInit | undefined,
+) => Response | Promise<Response>;
 
 /**
  * Stubs global fetch. Keys are "METHOD /path" without the /api/v1 prefix,

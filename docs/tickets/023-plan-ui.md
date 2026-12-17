@@ -29,6 +29,10 @@ Route `/budget/plan/:year` (default current year). Linked from the month screen 
 
 `src/modules/budget/plan/api.ts`: `planKeys.year(y)`, `usePlan(y)`, `useSetPlanAmount(y)` (optimistic update with rollback), `useCopyPlan(y)`, `usePlanYears()`. Plan mutations also invalidate the month and year queries.
 
+## Notes from earlier tickets
+
+- From 012: the "Add subcategory" sheet is `SubcategorySheet` in `web/src/core/categories/components/SubcategorySheet.tsx`. Pass `parent`, `subcategory={null}`, `parents` (the tree) and `onClose`. It already has the "Plan this yearly" switch. `MoneyField` takes `cents` and `onChange`, and allows $0 by default, which a plan needs.
+
 ## Out of scope
 
 Bulk paste, percentages, charts.

@@ -61,7 +61,7 @@ describe("Layout", () => {
   it.each([
     ["/", "Home", "Welcome"],
     ["/budget", "Budget", "Budget coming soon"],
-    ["/settings", "Settings", "Accounts and categories"],
+    ["/settings", "Settings", "The cards and accounts you pay with"],
     ["/nope", "Not found", "Page not found"],
     ["/budget/nope", "Not found", "Page not found"],
     ["/investments", "Not found", "Page not found"],

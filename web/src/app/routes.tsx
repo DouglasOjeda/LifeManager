@@ -1,6 +1,8 @@
 import type { RouteObject } from "react-router";
+import { AccountsSettingsPage } from "@/core/accounts/AccountsSettingsPage";
 import { LoginPage } from "@/core/auth/LoginPage";
 import { GuestOnly, RequireAuth } from "@/core/auth/RequireAuth";
+import { CategoriesSettingsPage } from "@/core/categories/CategoriesSettingsPage";
 import { Layout } from "./Layout";
 import { modules } from "./modules";
 import { HomePage } from "./pages/HomePage";
@@ -36,8 +38,20 @@ export const routes: RouteObject[] = [
             })),
           {
             path: "settings",
-            element: <SettingsPage />,
             handle: title("Settings"),
+            children: [
+              { index: true, element: <SettingsPage /> },
+              {
+                path: "accounts",
+                element: <AccountsSettingsPage />,
+                handle: title("Accounts"),
+              },
+              {
+                path: "categories",
+                element: <CategoriesSettingsPage />,
+                handle: title("Categories"),
+              },
+            ],
           },
           { path: "*", element: <NotFoundPage />, handle: title("Not found") },
         ],

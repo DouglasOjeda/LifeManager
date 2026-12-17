@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useLogout, useMe } from "@/core/auth/api";
 
 const roleLabels = {
@@ -5,6 +6,20 @@ const roleLabels = {
   editor: "Editor",
   viewer: "Viewer (read only)",
 } as const;
+
+// Recurring joins this list in ticket 027.
+const links = [
+  {
+    to: "/settings/accounts",
+    label: "Accounts",
+    description: "The cards and accounts you pay with",
+  },
+  {
+    to: "/settings/categories",
+    label: "Categories",
+    description: "Rename groups, add, move and archive subcategories",
+  },
+];
 
 export function SettingsPage() {
   const me = useMe().data;
@@ -45,12 +60,30 @@ export function SettingsPage() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Settings</h2>
-        <p className="mt-2 text-slate-600">
-          Accounts and categories will be managed here.
-        </p>
-      </section>
+      <nav aria-label="Settings">
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {links.map((link) => (
+            <li key={link.to}>
+              <Link
+                to={link.to}
+                className="flex min-h-14 items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50"
+              >
+                <span className="flex flex-col">
+                  <span className="font-medium text-slate-900">
+                    {link.label}
+                  </span>
+                  <span className="text-sm text-slate-500">
+                    {link.description}
+                  </span>
+                </span>
+                <span aria-hidden="true" className="text-xl text-slate-400">
+                  ›
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }

@@ -22,6 +22,10 @@ Manage recurring rules and confirm pending ones with one tap.
 
 `src/modules/budget/recurring/api.ts`: rule hooks, `usePendingRecurring()`, `useConfirmOccurrence`, `useSkipOccurrence`. Confirm/skip invalidate month, year and transaction queries.
 
+## Notes from earlier tickets
+
+- From 012: add the Recurring link to the `links` list at the top of `web/src/app/pages/SettingsPage.tsx`, and the route as another child of `settings` in `web/src/app/routes.tsx`. The account picker can be a `Select` over `useAccounts()`; the subcategory picker is `CategoryPicker`. Delete needs `ConfirmDialog` (`core/ui`).
+
 ## Out of scope
 
 Push notifications for due items.
