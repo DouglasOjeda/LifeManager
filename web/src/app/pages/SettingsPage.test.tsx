@@ -1,13 +1,21 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { authKeys } from "@/core/auth/api";
-import { currentPath, renderApp, stubSession } from "@/test/renderApp";
+import {
+  currentPath,
+  jsonResponse,
+  renderApp,
+  stubSession,
+} from "@/test/renderApp";
 
 async function renderSettings(logout?: () => Response) {
   const { session, fetchMock } = stubSession({
     loggedIn: true,
-    extra: logout ? { "POST /auth/logout": logout } : {},
+    extra: {
+      "GET /accounts": () => jsonResponse(200, { items: [] }),
+      ...(logout ? { "POST /auth/logout": logout } : {}),
+    },
   });
   const result = renderApp("/settings");
   await screen.findByText("Ojeda");
@@ -24,6 +32,22 @@ describe("SettingsPage", () => {
     expect(screen.getByText("douglas@example.com")).toBeTruthy();
     expect(screen.getByText("Ojeda")).toBeTruthy();
     expect(screen.getByText("Owner")).toBeTruthy();
+  });
+
+  it("links to Accounts and Categories", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderSettings();
+    const nav = screen.getByRole("navigation", { name: "Settings" });
+
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/settings/accounts",
+      "/settings/categories",
+    ]);
+
+    await user.click(within(nav).getByRole("link", { name: /Accounts/ }));
+    expect(currentPath(router)).toBe("/settings/accounts");
+    expect(await screen.findByText("No accounts yet")).toBeTruthy();
   });
 
   it.each([

@@ -48,6 +48,10 @@ Header: subcategory name, month, total (`total_display_cents`). Rows grouped by 
 
 Clean and calm. Numbers right aligned, tabular figures (`font-variant-numeric: tabular-nums`). Red only for over plan, never for normal spending.
 
+## Notes from earlier tickets
+
+- From 012: `CategoryPicker` has no way to open scrolled to one parent yet. Add an optional prop for it here (each parent group is a `section` labelled by the parent name).
+
 ## Out of scope
 
 Charts, search, account filters on these screens.

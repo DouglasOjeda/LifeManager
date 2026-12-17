@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useMatches } from "react-router";
 import { usePermissions } from "@/core/auth/usePermissions";
+import { ToastProvider } from "@/core/ui/Toast";
 import { HomeIcon, SettingsIcon } from "./icons";
 import { modules, type ModuleDefinition } from "./modules";
 import { isRouteHandle } from "./routeHandle";
@@ -38,31 +39,33 @@ export function Layout() {
   const { canWrite } = usePermissions();
 
   return (
-    <div className="min-h-dvh">
-      <Sidebar />
+    <ToastProvider>
+      <div className="min-h-dvh">
+        <Sidebar />
 
-      <div className="flex min-h-dvh min-w-0 flex-col md:pl-60">
-        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-          <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-3 px-4">
-            <h1 className="truncate text-lg font-semibold">{title}</h1>
-            {!canWrite && (
-              <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
-                Read only
-              </span>
+        <div className="flex min-h-dvh min-w-0 flex-col md:pl-60">
+          <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+            <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-3 px-4">
+              <h1 className="truncate text-lg font-semibold">{title}</h1>
+              {!canWrite && (
+                <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                  Read only
+                </span>
+              )}
+            </div>
+            {activeModule && activeModule.nav.length > 1 && (
+              <ModuleNav module={activeModule} />
             )}
-          </div>
-          {activeModule && activeModule.nav.length > 1 && (
-            <ModuleNav module={activeModule} />
-          )}
-        </header>
+          </header>
 
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">
-          <Outlet />
-        </main>
+          <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">
+            <Outlet />
+          </main>
+        </div>
+
+        <TabBar />
       </div>
-
-      <TabBar />
-    </div>
+    </ToastProvider>
   );
 }
 
