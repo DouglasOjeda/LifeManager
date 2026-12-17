@@ -1,8 +1,8 @@
 package httpx
 
 import (
-	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 )
 
 // Optional is a JSON field for PATCH bodies that tells apart a field that is
@@ -14,13 +14,21 @@ type Optional[T any] struct {
 	Value T
 }
 
-// UnmarshalJSON runs only when the field is present in the body, so Set is
-// true exactly when the client sent it.
-func (o *Optional[T]) UnmarshalJSON(b []byte) error {
+// UnmarshalJSONFrom decodes the value from the same decoder as the outer
+// object, so a wrong type is reported with the field name ("sort_order has
+// the wrong type"). On Go 1.27 encoding/json runs on json v2, which passes
+// errors from an UnmarshalJSON method through unchanged, without the field.
+//
+// It runs only when the field is present in the body, so Set is true
+// exactly when the client sent it.
+func (o *Optional[T]) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	o.Set = true
-	if bytes.Equal(bytes.TrimSpace(b), []byte("null")) {
+	if dec.PeekKind() == 'n' {
+		if _, err := dec.ReadToken(); err != nil {
+			return err
+		}
 		o.Null = true
 		return nil
 	}
-	return json.Unmarshal(b, &o.Value)
+	return jsonv2.UnmarshalDecode(dec, &o.Value)
 }

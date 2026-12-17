@@ -23,7 +23,7 @@ CREATE TYPE plan_period AS ENUM ('monthly', 'yearly');
 CREATE TABLE categories (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   household_id UUID NOT NULL REFERENCES households(id),
-  parent_id    UUID REFERENCES categories(id),
+  parent_id    UUID,
   slug         TEXT,                 -- stable key for fixed parents: 'food', 'housing', ... NULL for subcategories
   name         TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
   kind         category_kind NOT NULL,
@@ -32,10 +32,13 @@ CREATE TABLE categories (
   archived_at  TIMESTAMPTZ,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK ((parent_id IS NULL) = (slug IS NOT NULL))     -- parents have a slug, subcategories do not
+  CHECK ((parent_id IS NULL) = (slug IS NOT NULL)),    -- parents have a slug, subcategories do not
+  UNIQUE (household_id, id),                           -- also serves lookups by household
+  FOREIGN KEY (household_id, parent_id) REFERENCES categories(household_id, id)  -- parent in the same household
 );
-CREATE INDEX categories_household_idx ON categories(household_id);
 CREATE UNIQUE INDEX categories_parent_slug_uniq ON categories(household_id, slug) WHERE slug IS NOT NULL;
+CREATE UNIQUE INDEX categories_parent_name_uniq
+  ON categories(household_id, lower(name)) WHERE parent_id IS NULL;
 CREATE UNIQUE INDEX categories_sub_name_uniq
   ON categories(household_id, parent_id, lower(name)) WHERE parent_id IS NOT NULL AND archived_at IS NULL;
 
@@ -95,6 +98,9 @@ Build the tree in Go from one flat query.
 - **From 010, a pattern to copy:** `internal/core/accounts` is the first CRUD package: `service.go` (validation into `httpx.ValidationError` with `fields`, a `result()` helper that maps no rows to 404 and a unique violation to 409), thin `handlers.go`, `routes.go`, and `api_test.go` with `send`/`wantError` helpers. The router gets its service through `server.Deps`, set in `cmd/server/main.go` and `testutil.NewTestServer`.
 - **From 010, PATCH bodies:** use `httpx.Optional[T]` for each field so a missing field (keep), `null` and a value are told apart. The accounts handler shows how to turn `null` into a 400 for fields that cannot be cleared.
 - **From 010, seeding:** `household.Service.CreateUser` already calls `accounts.SeedDefaults(ctx, q, household.ID)` in the transaction. Add the categories seed next to it, and add its assertions next to the Cash account ones in `TestCreateUserThenLogIn` and `TestCreateUserInExistingHousehold`.
+
+- **From 010 review, fix `httpx.Optional` first:** a wrong type inside an `Optional` field loses the field name. `{"sort_order":3000000000}` gives "request body has the wrong type" where a plain field gives "sort_order has the wrong type". The inner `json.Unmarshal` in `Optional.UnmarshalJSON` returns its own `*json.UnmarshalTypeError` with no field, and `decodeMessage` falls back to the generic message. Fix it in `httpx` (the accounts PATCH gets the fix too) and add the case to `optional_test.go` or `json_test.go`, so a 400 names the field.
+- **From 010 review, foreign keys to households:** user data tables do not get `ON DELETE CASCADE` on `household_id` (only access tables like `household_members` and `sessions` do), so `categories` follows `financial_accounts` here. See the same note in 020, which writes the rule into ARCHITECTURE.md.
 
 ## Out of scope
 

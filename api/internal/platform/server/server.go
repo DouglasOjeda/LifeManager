@@ -15,6 +15,7 @@ import (
 
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
+	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/httpx"
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
@@ -26,12 +27,13 @@ const healthTimeout = 2 * time.Second
 
 // Deps is everything handlers need. Later tickets add services here.
 type Deps struct {
-	Pool     *pgxpool.Pool
-	Queries  *store.Queries
-	Config   config.Config
-	Logger   *slog.Logger
-	Auth     *auth.Service
-	Accounts *accounts.Service
+	Pool       *pgxpool.Pool
+	Queries    *store.Queries
+	Config     config.Config
+	Logger     *slog.Logger
+	Auth       *auth.Service
+	Accounts   *accounts.Service
+	Categories *categories.Service
 }
 
 // NewRouter returns the app's HTTP handler.
@@ -66,6 +68,7 @@ func NewRouter(d Deps) http.Handler {
 
 		r.Mount("/auth", auth.Routes(d.Auth, strings.HasPrefix(d.Config.AppOrigin, "https://")))
 		r.Mount("/accounts", accounts.Routes(d.Accounts))
+		r.Mount("/categories", categories.Routes(d.Categories))
 
 		// Other core routes mount here too. Modules mount under their own
 		// prefix:

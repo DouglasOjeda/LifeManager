@@ -243,7 +243,7 @@ func TestAccountsValidation(t *testing.T) {
 		method     string
 		path       string
 		body       string
-		wantFields []string // nil: a 400 with no fields (bad JSON)
+		wantFields []string // nil: a 400 with no fields (body is not JSON)
 	}{
 		{"create empty", http.MethodPost, "/accounts", `{}`, []string{"name", "type"}},
 		{"create blank name", http.MethodPost, "/accounts", `{"name":"   ","type":"cash"}`, []string{"name"}},
@@ -253,7 +253,7 @@ func TestAccountsValidation(t *testing.T) {
 		{"create letters last4", http.MethodPost, "/accounts", `{"name":"X","type":"cash","last4":"12a4"}`, []string{"last4"}},
 		{"create long last4", http.MethodPost, "/accounts", `{"name":"X","type":"cash","last4":"4111111111111111"}`, []string{"last4"}},
 		{"create everything bad", http.MethodPost, "/accounts", `{"name":"","type":"x","last4":"1"}`, []string{"name", "type", "last4"}},
-		{"create unknown field", http.MethodPost, "/accounts", `{"name":"X","type":"cash","balance_cents":100}`, nil},
+		{"create unknown field", http.MethodPost, "/accounts", `{"name":"X","type":"cash","balance_cents":100}`, []string{"balance_cents"}},
 		{"create not json", http.MethodPost, "/accounts", `nope`, nil},
 		{"create no body", http.MethodPost, "/accounts", ``, nil},
 		{"patch blank name", http.MethodPatch, path, `{"name":" "}`, []string{"name"}},
@@ -263,9 +263,9 @@ func TestAccountsValidation(t *testing.T) {
 		{"patch bad type", http.MethodPatch, path, `{"type":"loan"}`, []string{"type"}},
 		{"patch bad last4", http.MethodPatch, path, `{"last4":"12345"}`, []string{"last4"}},
 		{"patch null sort_order", http.MethodPatch, path, `{"sort_order":null}`, []string{"sort_order"}},
-		{"patch sort_order string", http.MethodPatch, path, `{"sort_order":"1"}`, nil},
-		{"patch sort_order too big", http.MethodPatch, path, `{"sort_order":3000000000}`, nil},
-		{"patch unknown field", http.MethodPatch, path, `{"household_id":"` + uuid.NewString() + `"}`, nil},
+		{"patch sort_order string", http.MethodPatch, path, `{"sort_order":"1"}`, []string{"sort_order"}},
+		{"patch sort_order too big", http.MethodPatch, path, `{"sort_order":3000000000}`, []string{"sort_order"}},
+		{"patch unknown field", http.MethodPatch, path, `{"household_id":"` + uuid.NewString() + `"}`, []string{"household_id"}},
 		{"list bad include_archived", http.MethodGet, "/accounts?include_archived=maybe", ``, []string{"include_archived"}},
 	}
 	for _, tt := range tests {
