@@ -91,6 +91,11 @@ Build the tree in Go from one flat query.
 - **From 007, handlers:** `auth.LoadSession` already runs on all of `/api/v1`. Wrap reads with `auth.RequireAuth` and writes with `auth.CanWrite`, then read the household with `auth.MustPrincipal(r.Context()).HouseholdID`. `httpx.WithMessage(httpx.ErrNotFound, "...")` sets a custom message while keeping the code.
 - **From 008, seeding on create-user:** the new household is created inside the transaction in `household.Service.CreateUser` (`internal/core/household/service.go`), only when `HouseholdName` is set (`CreatedHousehold` is true). Seed the default categories with `SeedDefaults` inside that same transaction, so a failed seed also rolls back the user and household. That means the seed function should take a `*store.Queries` built on the transaction rather than open its own. `household` importing another `core` package is allowed. The existing `TestCreateUserThenLogIn` and `TestCreateUserInExistingHousehold` in `household/service_test.go` are the place to assert the seed happens for a new household and not when joining an existing one.
 
+- **From 010, LoginAs is fast now:** `testutil.LoginAs` inserts the session row directly instead of logging in through the API (the 007 note above about it logging in is out of date). Call it as often as you like.
+- **From 010, a pattern to copy:** `internal/core/accounts` is the first CRUD package: `service.go` (validation into `httpx.ValidationError` with `fields`, a `result()` helper that maps no rows to 404 and a unique violation to 409), thin `handlers.go`, `routes.go`, and `api_test.go` with `send`/`wantError` helpers. The router gets its service through `server.Deps`, set in `cmd/server/main.go` and `testutil.NewTestServer`.
+- **From 010, PATCH bodies:** use `httpx.Optional[T]` for each field so a missing field (keep), `null` and a value are told apart. The accounts handler shows how to turn `null` into a 400 for fields that cannot be cleared.
+- **From 010, seeding:** `household.Service.CreateUser` already calls `accounts.SeedDefaults(ctx, q, household.ID)` in the transaction. Add the categories seed next to it, and add its assertions next to the Cash account ones in `TestCreateUserThenLogIn` and `TestCreateUserInExistingHousehold`.
+
 ## Out of scope
 
 Icons and colors, deleting, more than two levels, user created parents.

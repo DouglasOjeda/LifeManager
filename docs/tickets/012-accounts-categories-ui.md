@@ -49,6 +49,10 @@ Settings page links: Accounts, Categories, Profile (from 009). Recurring is adde
 - From 009: a 401 from any API call (except `/auth/*`) clears the query cache and sends the user to `/login?next=<page>`. Screens do not need their own 401 handling.
 - From 009: for screen tests, `web/src/test/renderApp.tsx` renders the real routes with a fresh query cache. Use `stubSession({ loggedIn: true, extra: { "GET /accounts": () => jsonResponse(200, ...) } })` to stub the API; any request without a handler fails the test.
 
+- From 010, accounts API shape: `GET /accounts` returns `{"items":[...]}` with archived accounts left out unless `?include_archived=true`, sorted by `sort_order` then name (case insensitive). Each item is `{"id","name","type","last4","sort_order","archived"}`; `last4` is `null` when unset. `POST /accounts` answers 201 with the account; PATCH, archive and unarchive answer 200 with it.
+- From 010: on PATCH, `"last4": null` or `"last4": ""` clears it; a missing field is kept. `sort_order` is any int32, negative allowed, default 0, so drag to reorder can send new numbers for the moved rows.
+- From 010: a duplicate active name (case insensitive, trimmed) is a 409 `conflict` on create, rename and unarchive (unarchiving when another active account took the name). Show the message under the name field. Validation 400s carry `fields` for `name`, `type` and `last4`.
+
 ## Out of scope
 
 Drag and drop, icons/colors.
