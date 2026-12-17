@@ -16,6 +16,7 @@ import (
 
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
+	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
 )
 
@@ -129,6 +130,9 @@ func (s *Service) CreateUser(ctx context.Context, p CreateUserParams) (CreatedUs
 			// Same transaction: a failed seed rolls back the household
 			// and the user too.
 			if err := accounts.SeedDefaults(ctx, q, household.ID); err != nil {
+				return err
+			}
+			if err := categories.SeedDefaults(ctx, q, household.ID); err != nil {
 				return err
 			}
 		} else {

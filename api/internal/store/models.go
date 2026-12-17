@@ -14,6 +14,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CategoryKind string
+
+const (
+	CategoryKindExpense CategoryKind = "expense"
+	CategoryKindIncome  CategoryKind = "income"
+)
+
+func (e *CategoryKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = CategoryKind(s)
+	case string:
+		*e = CategoryKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for CategoryKind: %T", src)
+	}
+	return nil
+}
+
+type NullCategoryKind struct {
+	CategoryKind CategoryKind `json:"category_kind"`
+	Valid        bool         `json:"valid"` // Valid is true if CategoryKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullCategoryKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.CategoryKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.CategoryKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullCategoryKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.CategoryKind), nil
+}
+
 type FinancialAccountType string
 
 const (
@@ -100,6 +142,62 @@ func (ns NullHouseholdRole) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.HouseholdRole), nil
+}
+
+type PlanPeriod string
+
+const (
+	PlanPeriodMonthly PlanPeriod = "monthly"
+	PlanPeriodYearly  PlanPeriod = "yearly"
+)
+
+func (e *PlanPeriod) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = PlanPeriod(s)
+	case string:
+		*e = PlanPeriod(s)
+	default:
+		return fmt.Errorf("unsupported scan type for PlanPeriod: %T", src)
+	}
+	return nil
+}
+
+type NullPlanPeriod struct {
+	PlanPeriod PlanPeriod `json:"plan_period"`
+	Valid      bool       `json:"valid"` // Valid is true if PlanPeriod is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullPlanPeriod) Scan(value interface{}) error {
+	if value == nil {
+		ns.PlanPeriod, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.PlanPeriod.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullPlanPeriod) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.PlanPeriod), nil
+}
+
+type Category struct {
+	ID          uuid.UUID     `json:"id"`
+	HouseholdID uuid.UUID     `json:"household_id"`
+	ParentID    uuid.NullUUID `json:"parent_id"`
+	Slug        pgtype.Text   `json:"slug"`
+	Name        string        `json:"name"`
+	Kind        CategoryKind  `json:"kind"`
+	PlanPeriod  PlanPeriod    `json:"plan_period"`
+	SortOrder   int32         `json:"sort_order"`
+	ArchivedAt  *time.Time    `json:"archived_at"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
 }
 
 type FinancialAccount struct {

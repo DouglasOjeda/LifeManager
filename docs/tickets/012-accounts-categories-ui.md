@@ -53,6 +53,11 @@ Settings page links: Accounts, Categories, Profile (from 009). Recurring is adde
 - From 010: on PATCH, `"last4": null` or `"last4": ""` clears it; a missing field is kept. `sort_order` is any int32, negative allowed, default 0, so drag to reorder can send new numbers for the moved rows.
 - From 010: a duplicate active name (case insensitive, trimmed) is a 409 `conflict` on create, rename and unarchive (unarchiving when another active account took the name). Show the message under the name field. Validation 400s carry `fields` for `name`, `type` and `last4`.
 
+- From 011, categories API shape: `GET /categories` returns the tree `{"items":[{"id","slug","name","kind","sort_order","children":[{"id","name","kind","plan_period","sort_order","archived"}]}]}`, parents and children each sorted by `sort_order` then name. Archived subcategories are left out unless `?include_archived=true`. There is no `GET /categories/{id}`; use the tree.
+- From 011: `POST /categories` (201), PATCH, archive and unarchive (200) answer with one flat category: `{"id","parent_id","slug","name","kind","plan_period","sort_order","archived"}`. A parent has a `slug` and `null` for `parent_id` and `plan_period`; a subcategory has `null` for `slug`. Invalidate the whole tree query after any write.
+- From 011: a new subcategory goes to the end of its parent (the server sets `sort_order` to the highest + 1). Moving it to another parent keeps its `sort_order`. Only parents of the same kind are valid move targets, so the parent picker in the edit form should list just those.
+- From 011: errors to show. 409 `conflict` for a duplicate active name under the same parent (case insensitive, trimmed) on create, rename, move and unarchive. 400 with `fields` for `name` (1 to 40 characters), `parent_id` and `plan_period`. Archive or unarchive on a parent is a 400 with no fields, and PATCH on a parent with `parent_id` or `plan_period` is a 400, so the UI should not offer those for parents.
+
 ## Out of scope
 
 Drag and drop, icons/colors.

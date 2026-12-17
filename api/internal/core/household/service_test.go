@@ -103,6 +103,13 @@ func TestCreateUserThenLogIn(t *testing.T) {
 	if n := count(t, srv.Pool, "SELECT count(*) FROM financial_accounts WHERE household_id = $1 AND name = 'Cash' AND type = 'cash' AND archived_at IS NULL", u.HouseholdID); n != 1 {
 		t.Errorf("no active Cash account of type cash in the new household")
 	}
+	// And the fixed parent categories with their starter subcategories.
+	if n := count(t, srv.Pool, "SELECT count(*) FROM categories WHERE household_id = $1 AND parent_id IS NULL", u.HouseholdID); n != 11 {
+		t.Errorf("%d parent categories in the new household, want 11", n)
+	}
+	if n := count(t, srv.Pool, "SELECT count(*) FROM categories WHERE household_id = $1 AND parent_id IS NOT NULL", u.HouseholdID); n != 30 {
+		t.Errorf("%d subcategories in the new household, want 30", n)
+	}
 }
 
 func TestCreateUserInExistingHousehold(t *testing.T) {
@@ -133,6 +140,9 @@ func TestCreateUserInExistingHousehold(t *testing.T) {
 	// Joining a household seeds nothing.
 	if n := count(t, pool, "SELECT count(*) FROM financial_accounts"); n != 0 {
 		t.Errorf("%d accounts, want 0 when joining an existing household", n)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM categories"); n != 0 {
+		t.Errorf("%d categories, want 0 when joining an existing household", n)
 	}
 }
 
@@ -205,6 +215,10 @@ func TestCreateUserDuplicateEmailRollsBack(t *testing.T) {
 	}
 	if n := count(t, pool, "SELECT count(*) FROM households WHERE name = 'Should not exist'"); n != 0 {
 		t.Errorf("the new household was kept after the user insert failed")
+	}
+	// The seeds ran before the user insert and rolled back with it.
+	if n := count(t, pool, "SELECT count(*) FROM categories"); n != 0 {
+		t.Errorf("%d categories kept after the user insert failed, want 0", n)
 	}
 }
 

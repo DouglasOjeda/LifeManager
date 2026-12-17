@@ -12,6 +12,7 @@ import (
 
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
+	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/server"
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
@@ -34,12 +35,13 @@ func NewTestServer(t *testing.T) *TestServer {
 	pool := NewTestDB(t)
 	q := store.New(pool)
 	srv := httptest.NewServer(server.NewRouter(server.Deps{
-		Pool:     pool,
-		Queries:  q,
-		Config:   config.Config{AppOrigin: AppOrigin},
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Auth:     auth.NewService(q),
-		Accounts: accounts.NewService(q),
+		Pool:       pool,
+		Queries:    q,
+		Config:     config.Config{AppOrigin: AppOrigin},
+		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Auth:       auth.NewService(q),
+		Accounts:   accounts.NewService(q),
+		Categories: categories.NewService(q),
 	}))
 	t.Cleanup(srv.Close)
 	return &TestServer{Server: srv, Pool: pool}

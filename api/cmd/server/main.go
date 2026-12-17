@@ -17,6 +17,7 @@ import (
 
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
+	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/db"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/logging"
@@ -90,12 +91,13 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.NewRouter(server.Deps{
-			Pool:     pool,
-			Queries:  queries,
-			Config:   cfg,
-			Logger:   logger,
-			Auth:     authSvc,
-			Accounts: accounts.NewService(queries),
+			Pool:       pool,
+			Queries:    queries,
+			Config:     cfg,
+			Logger:     logger,
+			Auth:       authSvc,
+			Accounts:   accounts.NewService(queries),
+			Categories: categories.NewService(queries),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
