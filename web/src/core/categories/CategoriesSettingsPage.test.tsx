@@ -336,11 +336,17 @@ describe("CategoriesSettingsPage", () => {
     await waitFor(() =>
       expect(childNames("Food")).toEqual(["Groceries", "Restaurants"]),
     );
-    expect(childNames("Entertainment")).toContain("Coffee");
+    // At the end of its new parent, like a new subcategory.
+    expect(childNames("Entertainment")).toEqual([
+      "Going Out",
+      "Hobbies",
+      "Travel",
+      "Coffee",
+    ]);
     expect(api.writes).toEqual([
       {
         key: "PATCH /categories/food-coffee",
-        body: { parent_id: "entertainment" },
+        body: { parent_id: "entertainment", sort_order: 3 },
       },
     ]);
   });

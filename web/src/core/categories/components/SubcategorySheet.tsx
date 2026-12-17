@@ -100,7 +100,12 @@ export function SubcategorySheet({
         // Send only what changed, so a plain rename never touches the parent.
         const patch: UpdateCategoryInput = {};
         if (values.name !== subcategory.name) patch.name = values.name;
-        if (values.parent_id !== parent.id) patch.parent_id = values.parent_id;
+        if (values.parent_id !== parent.id) {
+          patch.parent_id = values.parent_id;
+          // The API keeps sort_order on a move, which would drop it in the
+          // middle of the new parent. Put it at the end, like a new one.
+          patch.sort_order = endOf(parents, values.parent_id);
+        }
         if (values.plan_period !== subcategory.plan_period) {
           patch.plan_period = values.plan_period;
         }
@@ -216,4 +221,10 @@ export function SubcategorySheet({
       />
     </Sheet>
   );
+}
+
+/** One past the highest sort_order among the parent's subcategories shown. */
+function endOf(parents: ParentCategory[], parentId: string): number {
+  const children = parents.find((p) => p.id === parentId)?.children ?? [];
+  return Math.max(-1, ...children.map((c) => c.sort_order)) + 1;
 }
