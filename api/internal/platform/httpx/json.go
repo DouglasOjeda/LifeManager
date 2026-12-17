@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -39,13 +40,14 @@ func H(f HandlerFunc) http.HandlerFunc {
 
 // DecodeJSON reads one JSON object from the request body into dst. The body
 // is limited to MaxBodyBytes and unknown fields are rejected. Every failure
-// is a ValidationError with a message safe to show the client.
+// is a ValidationError with a message safe to show the client. When the
+// problem is one field (unknown, or the wrong type), Fields names it too.
 func DecodeJSON(r *http.Request, dst any) error {
 	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, MaxBodyBytes))
 	dec.DisallowUnknownFields()
 
 	if err := dec.Decode(dst); err != nil {
-		return ValidationError{Message: decodeMessage(err)}
+		return decodeError(err)
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return ValidationError{Message: "request body must contain a single JSON object"}
@@ -53,25 +55,34 @@ func DecodeJSON(r *http.Request, dst any) error {
 	return nil
 }
 
-func decodeMessage(err error) string {
+func decodeError(err error) ValidationError {
 	var syntaxErr *json.SyntaxError
 	var typeErr *json.UnmarshalTypeError
 	var maxErr *http.MaxBytesError
+	msg := func(m string) ValidationError { return ValidationError{Message: m} }
 	switch {
 	case errors.Is(err, io.EOF):
-		return "request body is required"
+		return msg("request body is required")
 	case errors.As(err, &maxErr):
-		return fmt.Sprintf("request body must be at most %d bytes", maxErr.Limit)
+		return msg(fmt.Sprintf("request body must be at most %d bytes", maxErr.Limit))
 	case errors.As(err, &syntaxErr), errors.Is(err, io.ErrUnexpectedEOF):
-		return "request body is not valid JSON"
+		return msg("request body is not valid JSON")
 	case errors.As(err, &typeErr) && typeErr.Field != "":
-		return fmt.Sprintf("%s has the wrong type", typeErr.Field)
+		return ValidationError{
+			Message: fmt.Sprintf("%s has the wrong type", typeErr.Field),
+			Fields:  map[string]string{typeErr.Field: "wrong type"},
+		}
 	case errors.As(err, &typeErr):
-		return "request body has the wrong type"
+		return msg("request body has the wrong type")
 	case strings.HasPrefix(err.Error(), "json: unknown field "):
 		// encoding/json has no typed error for this one.
-		return "unknown field " + strings.TrimPrefix(err.Error(), "json: unknown field ")
+		quoted := strings.TrimPrefix(err.Error(), "json: unknown field ")
+		ve := msg("unknown field " + quoted)
+		if name, uerr := strconv.Unquote(quoted); uerr == nil {
+			ve.Fields = map[string]string{name: "unknown field"}
+		}
+		return ve
 	default:
-		return "request body is not valid JSON"
+		return msg("request body is not valid JSON")
 	}
 }

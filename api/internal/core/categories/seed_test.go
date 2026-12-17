@@ -1,17 +1,45 @@
 package categories_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/testutil"
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
 )
+
+// The database itself refuses a subcategory whose parent is in another
+// household, even if a service check were missed.
+func TestParentMustBeInSameHousehold(t *testing.T) {
+	t.Parallel()
+	pool := testutil.NewTestDB(t)
+	a, _ := testutil.CreateHouseholdWithUser(t, pool, store.HouseholdRoleOwner)
+	b, _ := testutil.CreateHouseholdWithUser(t, pool, store.HouseholdRoleOwner)
+	seed(t, pool, a)
+
+	var aFood uuid.UUID
+	if err := pool.QueryRow(t.Context(), "SELECT id FROM categories WHERE household_id = $1 AND slug = 'food'", a).Scan(&aFood); err != nil {
+		t.Fatal(err)
+	}
+	_, err := store.New(pool).CreateSubcategory(t.Context(), store.CreateSubcategoryParams{
+		HouseholdID: b,
+		ParentID:    aFood,
+		Name:        "Sneaky",
+		Kind:        store.CategoryKindExpense,
+		PlanPeriod:  store.PlanPeriodMonthly,
+	})
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
+		t.Fatalf("err = %v, want a foreign key violation", err)
+	}
+}
 
 // seed runs SeedDefaults in its own transaction, the way callers must.
 func seed(t *testing.T, pool *pgxpool.Pool, householdID uuid.UUID) {

@@ -23,7 +23,7 @@ CREATE TYPE plan_period AS ENUM ('monthly', 'yearly');
 CREATE TABLE categories (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   household_id UUID NOT NULL REFERENCES households(id),
-  parent_id    UUID REFERENCES categories(id),
+  parent_id    UUID,
   slug         TEXT,                 -- stable key for fixed parents: 'food', 'housing', ... NULL for subcategories
   name         TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
   kind         category_kind NOT NULL,
@@ -32,10 +32,13 @@ CREATE TABLE categories (
   archived_at  TIMESTAMPTZ,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK ((parent_id IS NULL) = (slug IS NOT NULL))     -- parents have a slug, subcategories do not
+  CHECK ((parent_id IS NULL) = (slug IS NOT NULL)),    -- parents have a slug, subcategories do not
+  UNIQUE (household_id, id),                           -- also serves lookups by household
+  FOREIGN KEY (household_id, parent_id) REFERENCES categories(household_id, id)  -- parent in the same household
 );
-CREATE INDEX categories_household_idx ON categories(household_id);
 CREATE UNIQUE INDEX categories_parent_slug_uniq ON categories(household_id, slug) WHERE slug IS NOT NULL;
+CREATE UNIQUE INDEX categories_parent_name_uniq
+  ON categories(household_id, lower(name)) WHERE parent_id IS NULL;
 CREATE UNIQUE INDEX categories_sub_name_uniq
   ON categories(household_id, parent_id, lower(name)) WHERE parent_id IS NOT NULL AND archived_at IS NULL;
 

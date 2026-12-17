@@ -269,7 +269,10 @@ func TestCategoriesCreate(t *testing.T) {
 		t.Errorf("fields = %v, want parent_id", b.Error.Fields)
 	}
 	// Clients do not send kind.
-	wantError(t, send(t, srv, owner, http.MethodPost, "/categories", `{"name":"Tips","parent_id":"`+income.ID.String()+`","kind":"expense"}`), http.StatusBadRequest, "validation_failed")
+	b = wantError(t, send(t, srv, owner, http.MethodPost, "/categories", `{"name":"Tips","parent_id":"`+income.ID.String()+`","kind":"expense"}`), http.StatusBadRequest, "validation_failed")
+	if b.Error.Fields["kind"] == "" {
+		t.Errorf("fields = %v, want kind", b.Error.Fields)
+	}
 
 	if n := countRows(t, srv.Pool, "SELECT count(*) FROM categories WHERE parent_id IS NULL"); n != 11 {
 		t.Errorf("%d parents after the refused creates, want 11", n)
@@ -298,8 +301,21 @@ func TestCategoriesEditParent(t *testing.T) {
 		t.Errorf("first parent = %+v, want the renamed food first with its children", items[0])
 	}
 
-	// A parent cannot move, have a plan period, be archived or unarchived.
+	// Two parents cannot share a name (case and spaces do not count), but a
+	// parent can take its own name in another case.
 	housing := parent(t, items, "housing")
+	b := wantError(t, send(t, srv, owner, http.MethodPatch, "/categories/"+housing.ID.String(), `{"name":" groceries AND dining "}`), http.StatusConflict, "conflict")
+	if b.Error.Message != "a parent category with this name already exists" {
+		t.Errorf("message = %q", b.Error.Message)
+	}
+	wantCategory(t, send(t, srv, owner, http.MethodPatch, path, `{"name":"GROCERIES AND DINING"}`), http.StatusOK)
+	wantCategory(t, send(t, srv, owner, http.MethodPatch, path, `{"name":"Groceries and Dining"}`), http.StatusOK)
+	// The same parent name in another household is fine.
+	other := loginSeeded(t, srv, store.HouseholdRoleOwner)
+	otherHousing := parent(t, tree(t, srv, other, ""), "housing")
+	wantCategory(t, send(t, srv, other, http.MethodPatch, "/categories/"+otherHousing.ID.String(), `{"name":"Groceries and Dining"}`), http.StatusOK)
+
+	// A parent cannot move, have a plan period, be archived or unarchived.
 	for _, tt := range []struct{ body, field string }{
 		{`{"parent_id":"` + housing.ID.String() + `"}`, "parent_id"},
 		{`{"plan_period":"yearly"}`, "plan_period"},
@@ -440,7 +456,7 @@ func TestCategoriesValidation(t *testing.T) {
 		method     string
 		path       string
 		body       string
-		wantFields []string // nil: a 400 with no fields (bad JSON)
+		wantFields []string // nil: a 400 with no fields (body is not JSON)
 	}{
 		{"create empty", http.MethodPost, "/categories", `{}`, []string{"name", "parent_id"}},
 		{"create blank name", http.MethodPost, "/categories", `{"name":"  ","parent_id":"` + foodID + `"}`, []string{"name"}},
@@ -448,8 +464,8 @@ func TestCategoriesValidation(t *testing.T) {
 		{"create bad plan_period", http.MethodPost, "/categories", `{"name":"X","parent_id":"` + foodID + `","plan_period":"weekly"}`, []string{"plan_period"}},
 		{"create unknown parent", http.MethodPost, "/categories", `{"name":"X","parent_id":"` + uuid.NewString() + `"}`, []string{"parent_id"}},
 		{"create everything bad", http.MethodPost, "/categories", `{"name":"","parent_id":"` + uuid.NewString() + `","plan_period":"x"}`, []string{"name", "parent_id", "plan_period"}},
-		{"create malformed parent_id", http.MethodPost, "/categories", `{"name":"X","parent_id":"food"}`, nil},
-		{"create slug", http.MethodPost, "/categories", `{"name":"X","slug":"pets"}`, nil},
+		{"create malformed parent_id", http.MethodPost, "/categories", `{"name":"X","parent_id":"food"}`, []string{"parent_id"}},
+		{"create slug", http.MethodPost, "/categories", `{"name":"X","slug":"pets"}`, []string{"slug"}},
 		{"create not json", http.MethodPost, "/categories", `nope`, nil},
 		{"create no body", http.MethodPost, "/categories", ``, nil},
 		{"patch blank name", http.MethodPatch, sub, `{"name":" "}`, []string{"name"}},
@@ -459,11 +475,13 @@ func TestCategoriesValidation(t *testing.T) {
 		{"patch null plan_period", http.MethodPatch, sub, `{"plan_period":null}`, []string{"plan_period"}},
 		{"patch null sort_order", http.MethodPatch, sub, `{"sort_order":null}`, []string{"sort_order"}},
 		{"patch bad plan_period", http.MethodPatch, sub, `{"plan_period":"weekly"}`, []string{"plan_period"}},
+		{"patch malformed parent_id", http.MethodPatch, sub, `{"parent_id":"food"}`, []string{"parent_id"}},
+		{"patch empty parent_id", http.MethodPatch, sub, `{"parent_id":""}`, []string{"parent_id"}},
 		{"patch unknown parent", http.MethodPatch, sub, `{"parent_id":"` + uuid.NewString() + `"}`, []string{"parent_id"}},
-		{"patch sort_order string", http.MethodPatch, sub, `{"sort_order":"1"}`, nil},
-		{"patch sort_order too big", http.MethodPatch, sub, `{"sort_order":3000000000}`, nil},
-		{"patch kind", http.MethodPatch, sub, `{"kind":"income"}`, nil},
-		{"patch slug", http.MethodPatch, par, `{"slug":"groceries"}`, nil},
+		{"patch sort_order string", http.MethodPatch, sub, `{"sort_order":"1"}`, []string{"sort_order"}},
+		{"patch sort_order too big", http.MethodPatch, sub, `{"sort_order":3000000000}`, []string{"sort_order"}},
+		{"patch kind", http.MethodPatch, sub, `{"kind":"income"}`, []string{"kind"}},
+		{"patch slug", http.MethodPatch, par, `{"slug":"groceries"}`, []string{"slug"}},
 		{"list bad include_archived", http.MethodGet, "/categories?include_archived=maybe", ``, []string{"include_archived"}},
 	}
 	for _, tt := range tests {

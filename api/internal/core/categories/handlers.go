@@ -23,9 +23,13 @@ type listResponse struct {
 
 // createRequest has no kind on purpose: a subcategory takes its parent's.
 // A body with "kind" is rejected as an unknown field.
+//
+// parent_id is read as a string and parsed by parseID: a malformed UUID in
+// a uuid.UUID field fails the decode with an error that does not name the
+// field.
 type createRequest struct {
 	Name       string           `json:"name"`
-	ParentID   uuid.UUID        `json:"parent_id"`
+	ParentID   string           `json:"parent_id"`
 	PlanPeriod store.PlanPeriod `json:"plan_period"`
 }
 
@@ -33,7 +37,7 @@ type createRequest struct {
 // null.
 type updateRequest struct {
 	Name       httpx.Optional[string]           `json:"name"`
-	ParentID   httpx.Optional[uuid.UUID]        `json:"parent_id"`
+	ParentID   httpx.Optional[string]           `json:"parent_id"`
 	PlanPeriod httpx.Optional[store.PlanPeriod] `json:"plan_period"`
 	SortOrder  httpx.Optional[int32]            `json:"sort_order"`
 }
@@ -50,6 +54,19 @@ func categoryID(r *http.Request) (uuid.UUID, error) {
 		return uuid.Nil, errNotFound
 	}
 	return id, nil
+}
+
+// parseID parses a UUID from the body. "" is uuid.Nil (missing); anything
+// else that is not a UUID is recorded in fields under name.
+func parseID(s, name string, fields map[string]string) uuid.UUID {
+	if s == "" {
+		return uuid.Nil
+	}
+	id, err := uuid.Parse(s)
+	if err != nil {
+		fields[name] = "must be a UUID"
+	}
+	return id
 }
 
 func (h handlers) list(w http.ResponseWriter, r *http.Request) error {
@@ -77,7 +94,16 @@ func (h handlers) create(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
 	}
-	c, err := h.svc.Create(r.Context(), householdID(r), CreateParams(req))
+	fields := map[string]string{}
+	p := CreateParams{
+		Name:       req.Name,
+		ParentID:   parseID(req.ParentID, "parent_id", fields),
+		PlanPeriod: req.PlanPeriod,
+	}
+	if len(fields) > 0 {
+		return validationError(fields)
+	}
+	c, err := h.svc.Create(r.Context(), householdID(r), p)
 	if err != nil {
 		return err
 	}
@@ -104,10 +130,11 @@ func (h handlers) update(w http.ResponseWriter, r *http.Request) error {
 		p.Name = &req.Name.Value
 	}
 	if req.ParentID.Set {
-		if req.ParentID.Null {
-			fields["parent_id"] = "cannot be null"
+		id := parseID(req.ParentID.Value, "parent_id", fields)
+		if req.ParentID.Null || req.ParentID.Value == "" {
+			fields["parent_id"] = "cannot be empty"
 		}
-		p.ParentID = &req.ParentID.Value
+		p.ParentID = &id
 	}
 	if req.PlanPeriod.Set {
 		if req.PlanPeriod.Null {

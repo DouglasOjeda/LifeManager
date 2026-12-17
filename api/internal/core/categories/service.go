@@ -31,11 +31,14 @@ const (
 	// subNameIndex is the unique index on active subcategory names per
 	// parent.
 	subNameIndex = "categories_sub_name_uniq"
+	// parentNameIndex is the unique index on parent names per household.
+	parentNameIndex = "categories_parent_name_uniq"
 )
 
 var (
-	errNotFound  = httpx.WithMessage(httpx.ErrNotFound, "category not found")
-	errNameTaken = httpx.WithMessage(httpx.ErrConflict, "an active subcategory with this name already exists under this parent")
+	errNotFound        = httpx.WithMessage(httpx.ErrNotFound, "category not found")
+	errNameTaken       = httpx.WithMessage(httpx.ErrConflict, "an active subcategory with this name already exists under this parent")
+	errParentNameTaken = httpx.WithMessage(httpx.ErrConflict, "a parent category with this name already exists")
 )
 
 // Parent is a fixed parent category in the GET tree, with its
@@ -303,8 +306,8 @@ func (s *Service) parent(ctx context.Context, householdID, id uuid.UUID, fields 
 }
 
 // result turns a query's row and error into the service's answer: no row is
-// a not found, a duplicate active subcategory name is a conflict, anything
-// else is wrapped with doing.
+// a not found, a duplicate parent name or active subcategory name is a
+// conflict, anything else is wrapped with doing.
 func result(r store.Category, err error, doing string) (Category, error) {
 	var pgErr *pgconn.PgError
 	switch {
@@ -312,6 +315,8 @@ func result(r store.Category, err error, doing string) (Category, error) {
 		return Category{}, errNotFound
 	case errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation && pgErr.ConstraintName == subNameIndex:
 		return Category{}, errNameTaken
+	case errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation && pgErr.ConstraintName == parentNameIndex:
+		return Category{}, errParentNameTaken
 	case err != nil:
 		return Category{}, fmt.Errorf("%s: %w", doing, err)
 	}

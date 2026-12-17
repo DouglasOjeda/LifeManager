@@ -14,16 +14,17 @@ func TestDecodeJSON(t *testing.T) {
 		AmountCents int64  `json:"amount_cents"`
 	}
 	tests := []struct {
-		name    string
-		body    string
-		wantErr string // empty means success
+		name      string
+		body      string
+		wantErr   string // empty means success
+		wantField string // the one entry in Fields, if any
 	}{
 		{name: "valid", body: `{"name":"coffee","amount_cents":-450}`},
 		{name: "empty body", body: ``, wantErr: "request body is required"},
 		{name: "broken JSON", body: `{"name":`, wantErr: "request body is not valid JSON"},
 		{name: "syntax error", body: `{name: 1}`, wantErr: "request body is not valid JSON"},
-		{name: "unknown field", body: `{"name":"x","nope":1}`, wantErr: `unknown field "nope"`},
-		{name: "wrong type", body: `{"amount_cents":"12.50"}`, wantErr: "amount_cents has the wrong type"},
+		{name: "unknown field", body: `{"name":"x","nope":1}`, wantErr: `unknown field "nope"`, wantField: "nope"},
+		{name: "wrong type", body: `{"amount_cents":"12.50"}`, wantErr: "amount_cents has the wrong type", wantField: "amount_cents"},
 		{name: "two objects", body: `{"name":"a"}{"name":"b"}`, wantErr: "request body must contain a single JSON object"},
 		{name: "too large", body: `{"name":"` + strings.Repeat("a", MaxBodyBytes) + `"}`, wantErr: "request body must be at most 1048576 bytes"},
 	}
@@ -48,6 +49,9 @@ func TestDecodeJSON(t *testing.T) {
 			}
 			if ve.Message != tt.wantErr {
 				t.Fatalf("message = %q, want %q", ve.Message, tt.wantErr)
+			}
+			if tt.wantField == "" && len(ve.Fields) != 0 || tt.wantField != "" && (len(ve.Fields) != 1 || ve.Fields[tt.wantField] == "") {
+				t.Errorf("fields = %v, want only %q", ve.Fields, tt.wantField)
 			}
 		})
 	}
