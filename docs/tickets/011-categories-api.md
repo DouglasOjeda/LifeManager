@@ -96,6 +96,9 @@ Build the tree in Go from one flat query.
 - **From 010, PATCH bodies:** use `httpx.Optional[T]` for each field so a missing field (keep), `null` and a value are told apart. The accounts handler shows how to turn `null` into a 400 for fields that cannot be cleared.
 - **From 010, seeding:** `household.Service.CreateUser` already calls `accounts.SeedDefaults(ctx, q, household.ID)` in the transaction. Add the categories seed next to it, and add its assertions next to the Cash account ones in `TestCreateUserThenLogIn` and `TestCreateUserInExistingHousehold`.
 
+- **From 010 review, fix `httpx.Optional` first:** a wrong type inside an `Optional` field loses the field name. `{"sort_order":3000000000}` gives "request body has the wrong type" where a plain field gives "sort_order has the wrong type". The inner `json.Unmarshal` in `Optional.UnmarshalJSON` returns its own `*json.UnmarshalTypeError` with no field, and `decodeMessage` falls back to the generic message. Fix it in `httpx` (the accounts PATCH gets the fix too) and add the case to `optional_test.go` or `json_test.go`, so a 400 names the field.
+- **From 010 review, foreign keys to households:** user data tables do not get `ON DELETE CASCADE` on `household_id` (only access tables like `household_members` and `sessions` do), so `categories` follows `financial_accounts` here. See the same note in 020, which writes the rule into ARCHITECTURE.md.
+
 ## Out of scope
 
 Icons and colors, deleting, more than two levels, user created parents.

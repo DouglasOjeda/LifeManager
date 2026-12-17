@@ -99,6 +99,8 @@ If there is not enough history (new user), fill `top_categories` with the first 
 - **From 010, account checks:** `GetFinancialAccount` filters by household and returns archived accounts too (`ArchivedAt` set), which is what you want for showing an old expense. For the "not archived on create" rule, check `ArchivedAt == nil` after the lookup, or add a query that filters both. A missing row (another household's id) should be a 400 on `account_id`, not a 404.
 - **From 010, tests:** `testutil.LoginAs` inserts the session directly, so endpoint tests can log in as often as needed. `accounts.SeedDefaults(ctx, q, householdID)` gives a test household its Cash account in one call.
 
+- **From 010 review, foreign keys to households:** `financial_accounts.household_id` has no `ON DELETE CASCADE`, while `household_members` and `sessions` do. The rule from here on: tables that only control access (members, sessions) cascade, and tables holding user data (accounts, categories, transactions, plans, recurring) do not, so deleting a household fails instead of silently wiping financial history. No code path deletes a household today. Follow this for `transactions` and every budget table, and write the rule into ARCHITECTURE.md "Data rules" in that PR.
+
 ## Out of scope
 
 Recurring (026), splits, attachments, search by text (iteration 2), balances.
