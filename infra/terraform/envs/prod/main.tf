@@ -1,6 +1,6 @@
 # The hosted zone is created and owned by bootstrap/ (with prevent_destroy),
 # so prod only looks it up. Never add an aws_route53_zone resource here.
-# Later tickets put the api.<domain> and app.<domain> records in it.
+# modules/compute puts api.<domain> in it; ticket 017 adds app.<domain>.
 data "aws_route53_zone" "main" {
   name         = var.domain_name
   private_zone = false
@@ -19,4 +19,17 @@ module "database" {
 
   private_subnet_ids   = module.network.private_subnet_ids
   db_security_group_id = module.network.db_security_group_id
+}
+
+# ECR, the EC2 app server (Docker, Caddy, the API container), its IAM role,
+# SSM parameters and the api.<domain> record. See modules/compute/README.md.
+module "compute" {
+  source = "../../modules/compute"
+
+  domain_name       = var.domain_name
+  zone_id           = data.aws_route53_zone.main.zone_id
+  subnet_id         = module.network.public_subnet_ids[0]
+  security_group_id = module.network.app_security_group_id
+  db_address        = module.database.address
+  db_secret_arn     = module.database.master_user_secret_arn
 }

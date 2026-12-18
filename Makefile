@@ -5,7 +5,7 @@
 export
 
 .PHONY: help dev api web test test-api test-web lint lint-api lint-web build \
-	db-up db-down db-reset db-shell migrate migration sqlc lmctl
+	db-up db-down db-reset db-shell migrate migration sqlc lmctl docker-build
 
 help: ## Show this list of targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -38,6 +38,9 @@ lint-web: ## Run oxlint, the TypeScript check and Prettier on the web app
 build: ## Build the API binary (api/bin/server) and the web app (web/dist)
 	cd api && go build -o bin/server ./cmd/server
 	cd web && npm run build
+
+docker-build: ## Build the API image for linux/arm64 (the prod server) as lifemanager-api:local
+	docker buildx build --platform linux/arm64 -t lifemanager-api:local --load api
 
 db-up: ## Start local Postgres and test Postgres, wait until healthy
 	docker compose up -d --wait db db_test

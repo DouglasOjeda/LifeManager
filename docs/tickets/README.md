@@ -38,7 +38,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 013 | [AWS bootstrap: account, billing alarm, state bucket, domain](013-aws-bootstrap.md) **[manual]** | none (can start any time) | [x] |
 | 014 | [Terraform: network (VPC, subnets, security groups)](014-terraform-network.md) | 013 | [x] |
 | 015 | [Terraform: RDS Postgres and Secrets Manager](015-terraform-database.md) | 014 | [x] |
-| 016 | [Terraform: ECR, EC2, Caddy, IAM](016-terraform-compute.md) | 015 | [ ] |
+| 016 | [Terraform: ECR, EC2, Caddy, IAM](016-terraform-compute.md) | 015 | [x] |
 | 017 | [Terraform: S3 + CloudFront for the web app](017-terraform-frontend.md) | 016 | [ ] |
 | 018 | [Deploy pipeline: GitHub Actions with OIDC](018-deploy-pipeline.md) | 005, 017 | [ ] |
 | 019 | [First production deploy and iPhone install](019-first-deploy.md) **[manual]** | 012, 018 | [ ] |
