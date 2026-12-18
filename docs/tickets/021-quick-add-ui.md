@@ -45,6 +45,7 @@ Until 025 builds drilldown, add a simple `/budget/expenses` page listing this mo
 - From 012: toasts: `useToast().show({ message, action: { label: "Undo", onClick } })` from `core/ui/toastContext.ts`. `ToastProvider` wraps the shell in `Layout.tsx`, one toast at a time, 5 seconds by default. Run Undo from a component that stays mounted (the page, not the sheet that just closed); settings screens do this for archive.
 - From 012: `CategoryPicker` (`core/categories/CategoryPicker.tsx`) takes `kind`, `selectedId`, `onSelect(option)` and `autoFocusSearch`. It is just the list; put it inside a `Sheet` for "More…". `useCategoryOptions({ kind })` gives the same options with labels like `Food › Groceries` for chips and the detail screen.
 - From 012: account hooks are in `core/accounts/api.ts` (`useAccounts`, `accountKeys`). `formErrors(err, fields)` in `core/api/errors.ts` maps API 400/409 errors onto form fields.
+- From 017: optional, one line: `z.config({ jitless: true })` in `web/src/main.tsx` (before anything builds a schema) stops zod's `Function("")` probe, which the production CSP blocks and reports in the console on every load. Nothing breaks without it.
 
 ## Out of scope
 

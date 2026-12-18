@@ -1,6 +1,6 @@
 # The hosted zone is created and owned by bootstrap/ (with prevent_destroy),
 # so prod only looks it up. Never add an aws_route53_zone resource here.
-# modules/compute puts api.<domain> in it; ticket 017 adds app.<domain>.
+# modules/compute puts api.<domain> in it; modules/frontend adds app.<domain>.
 data "aws_route53_zone" "main" {
   name         = var.domain_name
   private_zone = false
@@ -32,4 +32,20 @@ module "compute" {
   security_group_id = module.network.app_security_group_id
   db_address        = module.database.address
   db_secret_arn     = module.database.master_user_secret_arn
+}
+
+# S3 bucket for the built web app, CloudFront at app.<domain> (web from S3,
+# /api/* to the API with the origin verify header), its ACM certificate and
+# the app.<domain> records. See modules/frontend/README.md.
+module "frontend" {
+  source = "../../modules/frontend"
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  domain_name          = var.domain_name
+  zone_id              = data.aws_route53_zone.main.zone_id
+  origin_verify_secret = module.compute.origin_verify_secret
 }

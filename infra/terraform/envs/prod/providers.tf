@@ -15,3 +15,22 @@ provider "aws" {
     }
   }
 }
+
+# The same account and region, named so it can be handed to modules that
+# must use us-east-1 whatever the default region is. CloudFront only takes
+# ACM certificates from us-east-1, so modules/frontend creates its
+# certificate with this provider. We are already in us-east-1; the alias
+# makes that requirement visible and keeps working if the default moves.
+provider "aws" {
+  alias   = "us_east_1"
+  region  = "us-east-1"
+  profile = var.aws_profile
+
+  default_tags {
+    tags = {
+      app        = "lifemanager"
+      managed_by = "terraform"
+      env        = "prod"
+    }
+  }
+}

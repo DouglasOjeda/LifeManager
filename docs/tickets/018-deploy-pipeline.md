@@ -60,6 +60,9 @@ Every merge to `main` that passes CI deploys the API (build image, push to ECR, 
 - From 016: `deploy.sh` is `/opt/lifemanager/deploy.sh <tag>`. `AWS-RunShellScript` runs as root, so `sudo` is harmless. It accepts tags of letters, digits, `_ . -` up to 128 chars (a full 40 char sha is fine), prints progress with a `deploy:` prefix, and on failure exits non zero after printing the app's last log lines and the rollback command.
 - From 016: ECR tags are immutable. Re running the deploy for the same sha (a retried workflow or `workflow_dispatch`) fails at push with "tag already exists". Skip the build and push when the tag is already there (`aws ecr describe-images --repository-name lifemanager-api --image-ids imageTag=$SHA`) and go straight to the SSM deploy.
 - From 016: replacing the instance (`terraform apply -replace=module.compute.aws_instance.app`) changes its id, so `EC2_INSTANCE_ID` must be updated. Document that next to the variables.
+- From 017: root outputs `web_bucket` and `cloudfront_distribution_id` exist for the GitHub variables. The OIDC policy also needs the bucket ARN and the distribution ARN; add `aws_s3_bucket.web.arn` and `aws_cloudfront_distribution.web.arn` as outputs of `modules/frontend` (they are not there yet).
+- From 017: invalidating `/index.html` covers every app route. The `spa-rewrite` function turns `/budget` and friends into `/index.html` before the cache lookup, so the edge only ever caches them under `/index.html`. No `/*` invalidation needed.
+- From 017: `no-cache` works with the managed `CachingOptimized` policy. Its minimum TTL is 1 second, so the edge keeps those four files for at most a second, and the invalidation clears them anyway. The hashed files in `assets/` keep the one year `immutable` header.
 
 ## Out of scope
 

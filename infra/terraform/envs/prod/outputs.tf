@@ -62,3 +62,18 @@ output "ecr_repository_url" {
   description = "ECR repository for the API image (ECR_REPOSITORY_URL for the deploy pipeline)."
   value       = module.compute.ecr_repository_url
 }
+
+output "web_bucket" {
+  description = "S3 bucket for the built web app (WEB_BUCKET for the deploy pipeline)."
+  value       = module.frontend.bucket_name
+}
+
+output "cloudfront_distribution_id" {
+  description = "CloudFront distribution id (CLOUDFRONT_DISTRIBUTION_ID for the deploy pipeline)."
+  value       = module.frontend.distribution_id
+}
+
+output "cloudfront_domain_name" {
+  description = "CloudFront's own hostname. app.<domain> points here."
+  value       = module.frontend.distribution_domain_name
+}

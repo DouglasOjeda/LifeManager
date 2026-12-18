@@ -60,3 +60,4 @@ Deploying the files (018). WAF (costs money; mention as later option). Logging.
 - [ ] Hitting `https://api.<domain>/api/v1/health` directly without the header returns 403.
 - [ ] A made up `/api/v1/nope` returns the JSON 404 from Go, not `index.html`.
 - [ ] Response headers show HSTS on the app.
+- [ ] A failed login on `https://app.<domain>` logs your public IP (`sudo journalctl -u lifemanager | grep 'login failed'`), not a CloudFront address and not empty.
