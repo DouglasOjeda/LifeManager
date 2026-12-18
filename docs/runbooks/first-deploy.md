@@ -84,7 +84,9 @@ shows your user, household `Ojeda`, role `owner`. Type `exit` to leave the sessi
 
 **Check:**
 
-- The console shows no Content Security Policy messages except one about `eval` from zod (expected, see `infra/terraform/modules/frontend/README.md`). Any other CSP message means something is blocked: fix the policy or the app, never add `'unsafe-eval'`.
+- The console shows no Content Security Policy messages except one about `eval` from zod (expected, see `infra/terraform/modules/frontend/README.md`). It points at `index-<hash>.js` and Chrome may show only its last line, "Note that 'script-src' was not explicitly set, so 'default-src' is used as a fallback." Any other CSP message means something is blocked: fix the policy or the app, never add `'unsafe-eval'`.
+
+  Also expected, and not a problem: a 401 on `api/v1/auth/me` (the session check before you log in), a 401 on `api/v1/auth/login` (the wrong password), Chrome's note that `apple-mobile-web-app-capable` is deprecated (iOS still uses it), and errors from password manager extensions such as `bootstrap-autofill-overlay.js` (Bitwarden).
 - The failed login logged your real public IP, not a `10.x` address or a CloudFront one. On the server:
   ```
   sudo journalctl -u lifemanager --since "15 min ago" | grep '"login failed"'
