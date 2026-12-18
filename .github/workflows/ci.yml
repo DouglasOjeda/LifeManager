@@ -85,16 +85,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - name: Look for Terraform files
-        id: find
-        run: |
-          if find infra/terraform -name '*.tf' | grep -q .; then
-            echo "has_tf=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No .tf files yet, skipping the format check."
-          fi
       - uses: hashicorp/setup-terraform@v4
-        if: steps.find.outputs.has_tf == 'true'
       - name: terraform fmt
-        if: steps.find.outputs.has_tf == 'true'
         run: terraform fmt -check -recursive infra/terraform
+      # -backend=false: no AWS credentials in CI, and validate does not need
+      # state. Providers come from the committed .terraform.lock.hcl.
+      - name: terraform validate (bootstrap)
+        working-directory: infra/terraform/bootstrap
+        run: terraform init -backend=false -input=false && terraform validate
+      - name: terraform validate (envs/prod)
+        working-directory: infra/terraform/envs/prod
+        run: terraform init -backend=false -input=false && terraform validate

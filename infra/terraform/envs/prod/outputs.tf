@@ -1,0 +1,29 @@
+output "hosted_zone_id" {
+  description = "Route 53 hosted zone id for the domain (looked up, owned by bootstrap/)."
+  value       = data.aws_route53_zone.main.zone_id
+}
+
+output "vpc_id" {
+  description = "The VPC id."
+  value       = module.network.vpc_id
+}
+
+output "public_subnet_ids" {
+  description = "Public subnet ids."
+  value       = module.network.public_subnet_ids
+}
+
+output "private_subnet_ids" {
+  description = "Private subnet ids."
+  value       = module.network.private_subnet_ids
+}
+
+output "app_security_group_id" {
+  description = "App server security group id."
+  value       = module.network.app_security_group_id
+}
+
+output "db_security_group_id" {
+  description = "Database security group id."
+  value       = module.network.db_security_group_id
+}

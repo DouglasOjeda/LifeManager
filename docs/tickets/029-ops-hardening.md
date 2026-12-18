@@ -43,6 +43,11 @@ Runbook section "Restore from backup" with two procedures, and Douglas runs proc
 - A: RDS point in time restore to a new instance (console steps, then point the app at it by updating the SSM param and redeploying).
 - B: download the latest dump and restore into local docker Postgres: `pg_restore --no-owner -d lifemanager latest.dump`, then run the app locally against it and log in.
 
+## Notes from earlier tickets
+
+- From 014 review: limit port 443 on the `app` security group to CloudFront only, using the AWS managed prefix list `com.amazonaws.global.cloudfront.origin-facing` (look it up with `data "aws_ec2_managed_prefix_list"`) in place of the two `0.0.0.0/0` and `::/0` rules for 443. Things to know: that prefix list counts as about 55 rules toward the default limit of 60 per security group, so check the total; port 80 must stay open to everyone because Let's Encrypt validates over HTTP from addresses it does not publish; after the change `curl https://api.<domain>` from a laptop stops working, which is expected (deploy health checks run inside the instance on the `lm` docker network, so they are not affected). The `X-Origin-Verify` header stays as the second layer.
+- From 014: each VPC gets a `default` security group that allows all traffic between its members. Nothing uses it, but bring it under Terraform with `aws_default_security_group` and no rules so it allows nothing, in case something is ever launched without a group.
+
 ## Out of scope
 
 Multi region, Multi AZ, paging/on call tools.
