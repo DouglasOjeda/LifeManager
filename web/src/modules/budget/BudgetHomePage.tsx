@@ -5,7 +5,7 @@ export function BudgetHomePage() {
         Budget coming soon
       </h2>
       <p className="mt-2 text-slate-600">
-        Expenses, the yearly plan and the month view will live here.
+        Expenses, the yearly plan and the month view arrive in the next updates.
       </p>
     </section>
   );
