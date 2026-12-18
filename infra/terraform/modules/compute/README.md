@@ -175,7 +175,7 @@ terraform apply -replace=module.compute.aws_instance.app
 What to expect:
 
 - The old instance is terminated first, then the new one boots with the same network interface, so it keeps the same private IP, Elastic IP and DNS name. The API is down for a few minutes.
-- The instance id changes. Update `EC2_INSTANCE_ID` in GitHub (ticket 018) from `terraform output instance_id`.
+- The instance id changes. Update `EC2_INSTANCE_ID` in GitHub from `terraform output instance_id` (`docs/runbooks/deploy.md`). The deploy role's policy follows the new instance ARN in the same apply.
 - Nothing on the old disk survives: no `current_tag`, no images, no Caddy certificates. Caddy gets a new certificate on boot (fine unless this happens more than 5 times a week). **Run deploy.sh again** with the tag you want, or the API stays down. The data is safe: it is all in RDS.
 - Check `/var/log/cloud-init-output.log` on the new instance.
 

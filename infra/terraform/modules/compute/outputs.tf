@@ -18,3 +18,13 @@ output "origin_verify_secret" {
   value       = random_password.origin_verify.result
   sensitive   = true
 }
+
+output "instance_arn" {
+  description = "EC2 instance ARN. The deploy role may send SSM commands to this instance only (ticket 018)."
+  value       = aws_instance.app.arn
+}
+
+output "ecr_repository_arn" {
+  description = "ECR repository ARN. The deploy role may push to this repository only (ticket 018)."
+  value       = aws_ecr_repository.api.arn
+}

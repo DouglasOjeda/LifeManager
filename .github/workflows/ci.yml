@@ -2,12 +2,16 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # deploy.yml calls this workflow first on every push to main, so there is
+  # no separate push trigger here: CI runs once per merge, inside the deploy.
+  workflow_call:
 
-# A new push to the same branch (or PR) cancels the run still going.
+# A new push to the same PR cancels the run still going. When deploy.yml
+# calls this, the github context is the caller's, so github.workflow is
+# "Deploy" and the group never matches a PR run. deploy.yml's own
+# concurrency queues deploys, so two nested runs never meet here either.
 concurrency:
-  group: ci-${{ github.head_ref || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 permissions:

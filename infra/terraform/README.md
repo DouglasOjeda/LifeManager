@@ -16,7 +16,7 @@ infra/terraform/
 
 ## Rules
 
-- **Douglas runs `terraform apply` by hand.** Claude Code (and CI) only run `fmt`, `validate` and `plan`. Read the plan before every apply: the last line says how many resources are added, changed and destroyed, and anything "destroyed" or "must be replaced" deserves a second look.
+- **Douglas runs `terraform apply` by hand.** Claude Code (and CI) only run `fmt`, `validate` and `plan`. CI only runs `fmt` and `validate`, with no AWS access; the deploy pipeline (`deploy.yml`) ships the app, never infrastructure. Running `plan` on pull requests is a later learning step. Read the plan before every apply: the last line says how many resources are added, changed and destroyed, and anything "destroyed" or "must be replaced" deserves a second look.
 - Everything runs as the `lifemanager` AWS CLI profile (IAM Identity Center). If a command says the token expired, run `aws sso login --profile lifemanager`.
 - `terraform.tfvars` holds real values and is gitignored. Each stack commits a `terraform.tfvars.example` instead.
 - `.terraform.lock.hcl` is committed. It pins the exact provider versions so every machine and CI use the same ones. After changing a provider version, run `terraform init -upgrade`, then `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` so CI on Linux has hashes too.
@@ -33,6 +33,7 @@ Each ticket builds on the one before it. Apply them in this order:
 | 015 | `envs/prod` + `modules/database` | RDS Postgres, Secrets Manager |
 | 016 | `envs/prod` + `modules/compute` | ECR, EC2 with Caddy, IAM, `api.<domain>` record |
 | 017 | `envs/prod` + `modules/frontend` | S3 + CloudFront, ACM certificate, `app.<domain>` record |
+| 018 | `envs/prod` + `modules/github_oidc` | GitHub OIDC provider and the deploy role. Then set up GitHub: `docs/runbooks/deploy.md` |
 
 ## Common commands
 
