@@ -45,7 +45,7 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  api:
+  deploy-api:
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -175,8 +175,8 @@ jobs:
           fi
           echo "Deployed $IMAGE_TAG"
 
-  web:
-    needs: api
+  deploy-web:
+    needs: deploy-api
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

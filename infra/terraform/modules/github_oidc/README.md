@@ -22,7 +22,7 @@ IAM role "lifemanager-github-deploy"   sessions last 1 hour
 
 **OIDC (OpenID Connect).** Every GitHub Actions job can ask GitHub for a short lived token, signed by GitHub, that states facts about the job: which repo, which branch, which environment, which workflow. AWS can be told to trust GitHub as an identity provider. Then a job hands its token to AWS STS (`AssumeRoleWithWebIdentity`), AWS checks the signature against the keys GitHub publishes, checks the role's trust policy, and returns credentials for that role that expire after 1 hour. Nothing long lived exists anywhere, so there is nothing to leak or rotate. The old way, an IAM user's access key pasted into GitHub secrets, works forever for whoever copies it.
 
-A job only gets a token if it has `permissions: id-token: write`. In `deploy.yml` only the `api` and `web` jobs have it.
+A job only gets a token if it has `permissions: id-token: write`. In `deploy.yml` only the `deploy-api` and `deploy-web` jobs have it.
 
 **The trust policy `sub` condition.** The provider alone says "tokens from GitHub Actions are genuine". It says nothing about *whose* workflow it is: every repository on GitHub, including a stranger's, gets tokens from the same issuer with the same audience. So the role's trust policy must pin the token's `sub` (subject) claim. GitHub builds it like this:
 

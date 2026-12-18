@@ -54,26 +54,26 @@ gh variable list
 
 ```
 push to main
-  └─ ci    the same checks as on a pull request (ci.yml, called as a reusable workflow)
-      └─ api   assume lifemanager-github-deploy (OIDC)
-      │        build the API image for linux/arm64, push <repo>:<git sha>   (skipped if that sha is already in ECR)
-      │        SSM → sudo /opt/lifemanager/deploy.sh <sha> on the server:
-      │            env file from Parameter Store, docker pull, migrate, restart, health check
-      └─ web   npm ci && npm run build
-               assets/* → S3, cached for a year (hashed names)
-               index.html, sw.js, registerSW.js, manifest.webmanifest, icons → S3, no-cache
-               invalidate those four paths in CloudFront
-               delete files from older builds
+  └─ ci            the same checks as on a pull request (ci.yml, called as a reusable workflow)
+      └─ deploy-api   assume lifemanager-github-deploy (OIDC)
+      │               build the API image for linux/arm64, push <repo>:<git sha>   (skipped if that sha is already in ECR)
+      │               SSM → sudo /opt/lifemanager/deploy.sh <sha> on the server:
+      │                   env file from Parameter Store, docker pull, migrate, restart, health check
+      └─ deploy-web   npm ci && npm run build
+                      assets/* → S3, cached for a year (hashed names)
+                      index.html, sw.js, registerSW.js, manifest.webmanifest, icons → S3, no-cache
+                      invalidate those four paths in CloudFront
+                      delete files from older builds
 ```
 
 - **One at a time.** Deploys share the concurrency group `deploy-prod` and never cancel each other. A merge during a deploy waits; if several pile up, only the newest waiting one runs, and it deploys the newest `main`.
-- **API before web.** The new web build may call new endpoints, so the API goes first. If the API deploy fails, the web job does not run.
+- **API before web.** The new web build may call new endpoints, so the API goes first. If the API deploy fails, the `deploy-web` job does not run.
 - **Migrations first, and backward compatible.** `deploy.sh` runs migrations with the new image *before* restarting the app. If a migration fails, it stops there and the old app keeps running untouched. If it succeeds, the old app still serves requests for a few seconds against the new schema, so every migration must work with the code before it: add a nullable column or a new table, deploy, and only drop or rename the old thing in a later deploy. Never rename or drop a column the running code uses in the same deploy.
 - **Terraform does not run here.** Infra changes stay manual on the laptop.
 
 ## Watching a deploy
 
-GitHub → **Actions → Deploy**, or `gh run watch`. In the `api` job, the "Deploy on the server (SSM)" step prints everything `deploy.sh` printed (lines start with `deploy:`), including the last 50 app log lines if the health check failed.
+GitHub → **Actions → Deploy**, or `gh run watch`. In the `deploy-api` job, the "Deploy on the server (SSM)" step prints everything `deploy.sh` printed (lines start with `deploy:`), including the last 50 app log lines if the health check failed.
 
 After a deploy:
 
