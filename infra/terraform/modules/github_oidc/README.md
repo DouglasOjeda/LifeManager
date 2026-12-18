@@ -10,7 +10,7 @@ IAM OIDC provider  token.actions.githubusercontent.com   (audience sts.amazonaws
         ▼
 IAM role "lifemanager-github-deploy"   sessions last 1 hour
    trust: aud = sts.amazonaws.com
-          sub = repo:DouglasOjeda/LifeManager:environment:production   (StringEquals)
+          sub = repo:DouglasOjeda@134354015/LifeManager@1497067583:environment:production   (StringEquals)
    inline policy "deploy":
      ECR      GetAuthorizationToken (*); push + DescribeImages on lifemanager-api only
      SSM      SendCommand on the app server + AWS-RunShellScript only; read command results
@@ -28,15 +28,17 @@ A job only gets a token if it has `permissions: id-token: write`. In `deploy.yml
 
 | The job | Its `sub` |
 | --- | --- |
-| runs in an environment | `repo:DouglasOjeda/LifeManager:environment:production` |
-| no environment, on a branch | `repo:DouglasOjeda/LifeManager:ref:refs/heads/some-branch` |
-| no environment, on a pull request | `repo:DouglasOjeda/LifeManager:pull_request` |
+| runs in an environment | `repo:DouglasOjeda@134354015/LifeManager@1497067583:environment:production` |
+| no environment, on a branch | `repo:DouglasOjeda@134354015/LifeManager@1497067583:ref:refs/heads/some-branch` |
+| no environment, on a pull request | `repo:DouglasOjeda@134354015/LifeManager@1497067583:pull_request` |
+
+The numbers after `@` are the owner's and the repo's GitHub ids. They are there because the repo has **immutable subjects** turned on (`use_immutable_subject: true` in `gh api repos/DouglasOjeda/LifeManager/actions/oidc/customization/sub`). Without it, `sub` is just `repo:DouglasOjeda/LifeManager:...`. The ids make the trust safer: names can be reused, ids cannot. If this repo were deleted (or the account renamed) and someone else created `DouglasOjeda/LifeManager`, their repo would have a different id and could not assume the role. Ticket 018 first wrote the trust policy for the plain format, and the first real deploy failed with `Not authorized`; CloudTrail's `AssumeRoleWithWebIdentity` event shows the `sub` GitHub really sent, under `userIdentity.userName`. Check there first if this ever breaks again.
 
 Our trust policy allows exactly the first line, with `StringEquals`. The classic mistakes, each of which has opened real AWS accounts to the world:
 
 - No `sub` condition at all, or only checking `aud`: any GitHub repo can assume the role.
 - `StringLike` with a wildcard such as `repo:*` or `repo:DouglasOjeda/*`: any repo, or any of your repos.
-- Wrong case. IAM compares case sensitively and GitHub sends the repo name as it is shown on GitHub (`DouglasOjeda/LifeManager`). A wrong case does not open anything, it just makes every deploy fail with `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
+- Wrong case or wrong format. IAM compares case sensitively and GitHub sends the names as shown on GitHub (`DouglasOjeda`, `LifeManager`). A mismatch does not open anything, it just makes every deploy fail with `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
 
 The module's variables reject wildcards, and `terraform output github_deploy_allowed_sub` prints the one value the role accepts.
 
@@ -58,15 +60,15 @@ What it *can* do through SSM is run `deploy.sh`, which runs as root on the serve
 
 ## Apply checklist
 
-1. `cd infra/terraform/envs/prod && terraform plan`. Expect 3 to add (provider, role, policy). Check the trust policy in the plan: `sub` must be exactly `repo:DouglasOjeda/LifeManager:environment:production` under `StringEquals`.
+1. `cd infra/terraform/envs/prod && terraform plan`. Expect 3 to add (provider, role, policy). Check the trust policy in the plan: `sub` must be exactly `repo:DouglasOjeda@134354015/LifeManager@1497067583:environment:production` under `StringEquals`.
 2. `terraform apply`.
 3. Set up GitHub (the environment and the variables): `docs/runbooks/deploy.md`, "One time setup".
 
 ## If something changes
 
-- **Repo renamed or moved to another owner:** change `github_repository` in `envs/prod/main.tf` and apply, or every deploy fails to assume the role.
+- **Repo renamed or moved to another owner:** the names in `sub` change (the ids do not), so change `github_repository` in `envs/prod/main.tf` and apply, or every deploy fails to assume the role. A transfer to another owner also changes `github_owner_id`.
 - **Server replaced** (`terraform apply -replace=module.compute.aws_instance.app`): the instance ARN in the policy updates in the same apply, but `EC2_INSTANCE_ID` in GitHub must be updated by hand.
-- **Customized OIDC subject claims.** GitHub lets a repo change how `sub` is built (`gh api repos/DouglasOjeda/LifeManager/actions/oidc/customization/sub`). We use the default. If it is ever changed, the trust policy must change with it.
+- **OIDC subject settings.** GitHub lets a repo change how `sub` is built (`gh api repos/DouglasOjeda/LifeManager/actions/oidc/customization/sub`). We use the default claim keys with immutable subjects on. If either is ever changed, the trust policy must change with it.
 
 ## Cost
 

@@ -9,8 +9,10 @@ name: Deploy
 #   2. configure-aws-credentials hands that token to AWS STS
 #      (AssumeRoleWithWebIdentity).
 #   3. AWS checks GitHub's signature and the role's trust policy, which
-#      accepts exactly sub = repo:DouglasOjeda/LifeManager:environment:production,
-#      and returns credentials for lifemanager-github-deploy that expire in
+#      accepts exactly
+#      sub = repo:DouglasOjeda@134354015/LifeManager@1497067583:environment:production
+#      (owner and repo with their GitHub ids: immutable subjects), and
+#      returns credentials for lifemanager-github-deploy that expire in
 #      1 hour.
 # The role and its trust policy are in infra/terraform/modules/github_oidc
 # (README there). Only jobs that run in the `production` environment get a
