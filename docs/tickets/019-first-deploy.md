@@ -39,6 +39,8 @@ Short recipes:
 - From 009: password autofill was checked on the iPhone over the LAN (`http://<lan-ip>:5173`), and Bitwarden offered to save and fill the login. Over plain http on a bare IP it only filled after a tap. Recheck on `https://app.<domain>`, both in Safari and in the installed PWA: save the login under the real domain and confirm the password manager suggests it on its own.
 - From 016: on a fresh instance `lifemanager.service` is skipped until the first `deploy.sh` writes `/opt/lifemanager/current_tag`, so the API answers 502 through Caddy until then. That is expected. To create the first user, run `lmctl` from the deployed image with the app's env file; the command is in `infra/terraform/modules/compute/README.md` under "On the server".
 - From 016: if 017 did not already, check the client IP once (see the 017 note): a failed login must log your public IP.
+- From 017: in the browser console, one Content Security Policy message about `eval` is expected: zod probes whether it may compile validators and falls back when it may not (`infra/terraform/modules/frontend/README.md`). Any other CSP message means something is blocked; fix the policy or the app, never add `'unsafe-eval'`.
+- From 017: the installed PWA serves `index.html` from the service worker's cache with the headers it had when cached. A CSP change in CloudFront reaches the phone only after the next web deploy.
 
 ## Acceptance criteria
 
