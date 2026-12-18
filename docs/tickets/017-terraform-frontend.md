@@ -42,6 +42,10 @@ Look up managed policy ids with `data "aws_cloudfront_cache_policy"` / `data "aw
 
 Pass `origin_verify_secret` from the compute module output into this module in `envs/prod/main.tf`.
 
+## Notes from earlier tickets
+
+- From 013: the domain is registered at Porkbun; the hosted zone comes from `bootstrap/` (look it up with `data "aws_route53_zone"`, never create one here). ACM DNS validation only completes once Porkbun points at the Route 53 name servers (`dig +short NS rouglifemanager.com` shows `awsdns`), otherwise `aws_acm_certificate_validation` hangs until it times out.
+
 ## Out of scope
 
 Deploying the files (018). WAF (costs money; mention as later option). Logging.

@@ -23,10 +23,11 @@ coverage.out
 .env.*
 !.env.example
 
-# Terraform
+# Terraform (keep .terraform.lock.hcl committed)
 *.tfstate
 *.tfstate.*
 .terraform/
+infra/terraform/**/terraform.tfvars
 
 # Logs
 *.log
