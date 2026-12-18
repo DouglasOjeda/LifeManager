@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/db"
 )
 
@@ -62,7 +63,7 @@ func NewTestDB(t *testing.T) *pgxpool.Pool {
 	if err != nil {
 		t.Fatalf("building test DSN: %v", err)
 	}
-	if err := db.Migrate(ctx, schemaDSN); err != nil {
+	if err := db.Migrate(ctx, config.DB{URL: schemaDSN}); err != nil {
 		t.Fatalf("migrating schema %s: %v", schema, err)
 	}
 

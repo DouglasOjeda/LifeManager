@@ -27,3 +27,23 @@ output "db_security_group_id" {
   description = "Database security group id."
   value       = module.network.db_security_group_id
 }
+
+output "db_address" {
+  description = "RDS hostname (DB_HOST). Reachable only from inside the VPC."
+  value       = module.database.address
+}
+
+output "db_port" {
+  description = "RDS port (DB_PORT)."
+  value       = module.database.port
+}
+
+output "db_name" {
+  description = "Database name (DB_NAME)."
+  value       = module.database.db_name
+}
+
+output "db_secret_arn" {
+  description = "Secrets Manager ARN of the RDS managed master password (DB_SECRET_ARN). The ARN is not secret; the value is."
+  value       = module.database.master_user_secret_arn
+}
