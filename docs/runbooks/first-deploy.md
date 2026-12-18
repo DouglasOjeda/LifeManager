@@ -56,7 +56,11 @@ aws ssm start-session --profile lifemanager --target $(terraform output -raw ins
 Then, in that shell, run `lmctl` from the deployed image with the app's env file. Use `sudo` to read `current_tag`: deploy.sh writes it readable by root only.
 
 ```
-IMAGE=$(aws ssm get-parameter --region us-east-1 --name /lifemanager/prod/ecr_repo_url --query Parameter.Value --output text):$(sudo cat /opt/lifemanager/current_tag)
+REPO=$(aws ssm get-parameter --region us-east-1 \
+  --name /lifemanager/prod/ecr_repo_url \
+  --query Parameter.Value --output text)
+TAG=$(sudo cat /opt/lifemanager/current_tag)
+IMAGE="$REPO:$TAG"
 sudo docker run --rm -it --network lm --env-file /opt/lifemanager/app.env \
   --entrypoint /app/lmctl "$IMAGE" \
   create-user --email <your email> --name Douglas --household Ojeda

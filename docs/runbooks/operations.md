@@ -33,8 +33,15 @@ Logs stay on the instance until ticket 029 ships them to CloudWatch, and are los
 On the server, set the image once per session:
 
 ```
-IMAGE=$(aws ssm get-parameter --region us-east-1 --name /lifemanager/prod/ecr_repo_url --query Parameter.Value --output text):$(sudo cat /opt/lifemanager/current_tag)
-lmctl() { sudo docker run --rm -it --network lm --env-file /opt/lifemanager/app.env --entrypoint /app/lmctl "$IMAGE" "$@"; }
+REPO=$(aws ssm get-parameter --region us-east-1 \
+  --name /lifemanager/prod/ecr_repo_url \
+  --query Parameter.Value --output text)
+TAG=$(sudo cat /opt/lifemanager/current_tag)
+IMAGE="$REPO:$TAG"
+lmctl() {
+  sudo docker run --rm -it --network lm --env-file /opt/lifemanager/app.env \
+    --entrypoint /app/lmctl "$IMAGE" "$@"
+}
 ```
 
 Then:

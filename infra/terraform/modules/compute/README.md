@@ -157,7 +157,11 @@ sudo systemctl restart lifemanager       # restart the app on the same tag
 Run `lmctl` with the deployed image and the app's env (for example to create the first user, ticket 019):
 
 ```
-IMAGE=$(aws ssm get-parameter --region us-east-1 --name /lifemanager/prod/ecr_repo_url --query Parameter.Value --output text):$(sudo cat /opt/lifemanager/current_tag)
+REPO=$(aws ssm get-parameter --region us-east-1 \
+  --name /lifemanager/prod/ecr_repo_url \
+  --query Parameter.Value --output text)
+TAG=$(sudo cat /opt/lifemanager/current_tag)
+IMAGE="$REPO:$TAG"
 sudo docker run --rm -it --network lm --env-file /opt/lifemanager/app.env --entrypoint /app/lmctl "$IMAGE" list-users
 ```
 
