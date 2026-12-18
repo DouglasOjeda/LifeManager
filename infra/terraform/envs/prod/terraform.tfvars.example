@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+
+# The app's domain, registered at Porkbun. Its hosted zone comes from bootstrap/.
+domain_name = "rouglifemanager.com"
+
+# Optional, this is the default.
+# aws_profile = "lifemanager"

@@ -36,7 +36,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 011 | [Categories API: fixed parents, user subcategories](011-categories-api.md) | 007 | [x] |
 | 012 | [Accounts and categories settings UI](012-accounts-categories-ui.md) | 009, 010, 011 | [x] |
 | 013 | [AWS bootstrap: account, billing alarm, state bucket, domain](013-aws-bootstrap.md) **[manual]** | none (can start any time) | [x] |
-| 014 | [Terraform: network (VPC, subnets, security groups)](014-terraform-network.md) | 013 | [ ] |
+| 014 | [Terraform: network (VPC, subnets, security groups)](014-terraform-network.md) | 013 | [x] |
 | 015 | [Terraform: RDS Postgres and Secrets Manager](015-terraform-database.md) | 014 | [ ] |
 | 016 | [Terraform: ECR, EC2, Caddy, IAM](016-terraform-compute.md) | 015 | [ ] |
 | 017 | [Terraform: S3 + CloudFront for the web app](017-terraform-frontend.md) | 016 | [ ] |

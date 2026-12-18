@@ -90,6 +90,7 @@ Make sure `ORIGIN_VERIFY_SECRET` is enforced in prod (from 003) and that the ser
 
 Notes from earlier tickets:
 
+- **Network (014).** Put the instance in `module.network.public_subnet_ids[0]` with `module.network.app_security_group_id`. Public subnets have `map_public_ip_on_launch = false`, so the instance has no public IP until the Elastic IP is attached; anything in user data that needs the internet (dnf, docker pull from ECR) must wait for it or the EIP must be associated before boot finishes. The `api.<domain>` record goes in `data.aws_route53_zone.main` (already in `envs/prod/main.tf`).
 - **Prod config enforcement is done** (003): with `APP_ENV=prod` the server refuses to start without `APP_ORIGIN` or `ORIGIN_VERIFY_SECRET`.
 - **Client IP still needs this ticket.** `internal/platform/server/server.go` uses chi `middleware.ClientIPFromRemoteAddr`, which in prod would be Caddy's address for every request (one rate limit bucket for everyone). Check which headers actually reach Go through CloudFront and Caddy, then switch to `middleware.ClientIPFromXFFTrustedProxies(n)` or `middleware.ClientIPFromHeader(...)` accordingly. Never go back to `middleware.RealIP` (spoofable). Add a unit test for the chosen setup.
 - **`DATABASE_URL` gap.** `deploy.sh` step 1 writes `DB_SECRET_ARN`, `DB_HOST` and `DB_NAME` into `app.env`, but `config.Load` (003) requires `DATABASE_URL`, so the container would refuse to start. Either have `deploy.sh` read the secret and write `DATABASE_URL`, or extend config to build it from those vars. Ask Douglas which before starting.

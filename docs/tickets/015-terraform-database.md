@@ -50,6 +50,11 @@ Add to `internal/platform/config` and `internal/platform/db`:
 
 The app connects as the RDS master user. Proper practice is a separate least privilege app role. It is acceptable for a two user personal app in iteration 1; add a ticket in iteration 2 to create an `app` role via migration and a second secret.
 
+## Notes from earlier tickets
+
+- From 014: use `module.network.private_subnet_ids` for the DB subnet group and `module.network.db_security_group_id` for `vpc_security_group_ids`. The db group already allows 5432 from the app group and has no outbound rules, so do not add rules to it here.
+- From 014: `envs/prod` already looks up the hosted zone (`data.aws_route53_zone.main`) and has the S3 backend and provider lock file (darwin_arm64 and linux_amd64). Adding a provider (for example `random`) means running `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` again so CI can init.
+
 ## Out of scope
 
 Read replicas, Multi AZ, RDS Proxy, IAM database auth.
