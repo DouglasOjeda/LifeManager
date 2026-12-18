@@ -58,7 +58,7 @@ func run(ctx context.Context, cmd string) error {
 	case "serve":
 		return serve(ctx, cfg, logger)
 	case "migrate":
-		if err := db.Migrate(ctx, cfg.DatabaseURL); err != nil {
+		if err := db.Migrate(ctx, cfg.DB); err != nil {
 			return err
 		}
 		logger.Info("migrations up to date")
@@ -72,12 +72,12 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	// Locally the DB is always migrated. In prod, deploys run `migrate`
 	// explicitly before starting the new server.
 	if !cfg.IsProd() {
-		if err := db.Migrate(ctx, cfg.DatabaseURL); err != nil {
+		if err := db.Migrate(ctx, cfg.DB); err != nil {
 			return err
 		}
 	}
 
-	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	pool, err := db.Connect(ctx, cfg.DB)
 	if err != nil {
 		return fmt.Errorf("connecting to database: %w", err)
 	}

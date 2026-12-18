@@ -11,3 +11,12 @@ data "aws_route53_zone" "main" {
 module "network" {
   source = "../../modules/network"
 }
+
+# RDS Postgres in the private subnets, password generated and stored in
+# Secrets Manager by RDS. See modules/database/README.md.
+module "database" {
+  source = "../../modules/database"
+
+  private_subnet_ids   = module.network.private_subnet_ids
+  db_security_group_id = module.network.db_security_group_id
+}

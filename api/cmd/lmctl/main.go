@@ -1,6 +1,7 @@
 // Command lmctl is the Life Manager admin CLI. It replaces signup, invites
 // and password reset emails: users and households are only ever created
-// here. It reads DATABASE_URL from the environment.
+// here. It connects like the server: DATABASE_URL locally, or DB_SECRET_ARN,
+// DB_HOST and DB_NAME in prod.
 //
 //	lmctl create-user    --email E --name N (--household NAME | --household-id ID) [--role owner]
 //	lmctl add-member     --email E --household-id ID --role ROLE
@@ -33,6 +34,7 @@ import (
 
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/household"
+	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/db"
 )
 
@@ -46,7 +48,8 @@ commands:
   disable-user    --email E
   list-users
 
-Roles are owner, editor and viewer. DATABASE_URL must be set.
+Roles are owner, editor and viewer. Set DATABASE_URL, or in prod
+DB_SECRET_ARN, DB_HOST and DB_NAME (as the server does).
 Run "lmctl <command> -h" for a command's flags.
 `
 
@@ -110,11 +113,11 @@ func run(ctx context.Context, name string, args []string) error {
 		return errUsage
 	}
 
-	dsn := strings.TrimSpace(os.Getenv("DATABASE_URL"))
-	if dsn == "" {
-		return errors.New("DATABASE_URL is not set")
+	dbCfg, err := config.LoadDB(os.Getenv)
+	if err != nil {
+		return err
 	}
-	pool, err := db.Connect(ctx, dsn)
+	pool, err := db.Connect(ctx, dbCfg)
 	if err != nil {
 		return fmt.Errorf("connecting to database: %w", err)
 	}
