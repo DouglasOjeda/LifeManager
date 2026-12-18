@@ -49,3 +49,19 @@ module "frontend" {
   zone_id              = data.aws_route53_zone.main.zone_id
   origin_verify_secret = module.compute.origin_verify_secret
 }
+
+# Lets GitHub Actions in this repo, running in the "production"
+# environment, assume a deploy role with no stored AWS keys. See
+# modules/github_oidc/README.md.
+module "github_oidc" {
+  source = "../../modules/github_oidc"
+
+  # Exact case, as GitHub shows it. The trust policy compares it exactly.
+  github_repository  = "DouglasOjeda/LifeManager"
+  github_environment = "production"
+
+  ecr_repository_arn          = module.compute.ecr_repository_arn
+  instance_arn                = module.compute.instance_arn
+  web_bucket_arn              = module.frontend.bucket_arn
+  cloudfront_distribution_arn = module.frontend.distribution_arn
+}

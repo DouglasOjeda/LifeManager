@@ -68,7 +68,7 @@ If a change to the app needs a new source (a font CDN, an analytics script), the
 ## Caching
 
 - The default behavior uses the managed `CachingOptimized` policy: CloudFront keeps a file up to a day unless the file says otherwise with `Cache-Control`.
-- The deploy pipeline (ticket 018) uploads hashed files in `assets/` with a one year `immutable` cache, and `index.html`, `sw.js`, `registerSW.js` and `manifest.webmanifest` with `no-cache`, then invalidates those four paths. New hashed files have new names, so they never need invalidating.
+- The deploy pipeline (ticket 018) uploads hashed files in `assets/` with a one year `immutable` cache, and everything else (`index.html`, `sw.js`, `registerSW.js`, `manifest.webmanifest`, the icons) with `no-cache`, then invalidates those four paths. New hashed files have new names, so they never need invalidating.
 - A plain `aws s3 sync` (as in the checklist below) sets no `Cache-Control`, so after a second manual upload the edge may serve the old `index.html` for up to a day. Invalidate by hand: `aws cloudfront create-invalidation --profile lifemanager --distribution-id $(terraform output -raw cloudfront_distribution_id) --paths '/*'`.
 - A path with an extension that is not in the bucket (`/nope.js`) answers 403, not 404. CloudFront may only read objects, not list the bucket, so S3 cannot tell it whether the file exists. That is intentional.
 

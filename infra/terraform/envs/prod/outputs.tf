@@ -77,3 +77,13 @@ output "cloudfront_domain_name" {
   description = "CloudFront's own hostname. app.<domain> points here."
   value       = module.frontend.distribution_domain_name
 }
+
+output "github_deploy_role_arn" {
+  description = "Role GitHub Actions assumes to deploy (AWS_DEPLOY_ROLE_ARN for the deploy pipeline)."
+  value       = module.github_oidc.role_arn
+}
+
+output "github_deploy_allowed_sub" {
+  description = "The one OIDC sub claim the deploy role trusts."
+  value       = module.github_oidc.allowed_sub
+}
