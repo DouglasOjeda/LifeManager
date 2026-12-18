@@ -77,7 +77,7 @@ Go tools (`sqlc`, `goose`, `golangci-lint`) are pinned with the `tool` directive
 │   └── public/                PWA icons
 └── infra/terraform/
     ├── bootstrap/             One time: state bucket, budget, hosted zone (local state)
-    ├── modules/               network, database, compute, frontend, github_oidc, billing
+    ├── modules/               network, database, compute, frontend, github_oidc
     └── envs/prod/             Wires modules together for the one real environment
 ```
 

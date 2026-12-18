@@ -29,7 +29,7 @@ When it's done you have: root locked away with MFA, a daily SSO login, a billing
 1. **Billing and Cost Management → Billing preferences** → **Alert preferences** → Edit.
 2. Turn on **Receive AWS Free Tier alerts** and **Receive CloudWatch billing alerts**. Save.
 
-Free Tier alerts email you when a service is close to its free limit. CloudWatch billing alerts make billing metrics available, which ticket 029 can use for alarms.
+Free Tier alerts email you when a service is close to its free limit. CloudWatch billing alerts publish your estimated charges as a CloudWatch metric. Nothing uses that metric today (the budget in step 7 is the billing alarm), but turning it on costs nothing and only takes effect for charges from then on, so it's worth doing now in case a CloudWatch billing alarm is ever wanted.
 
 ## 3. IAM Identity Center
 
