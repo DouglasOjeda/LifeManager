@@ -41,7 +41,9 @@ data "aws_iam_policy_document" "app" {
     resources = [var.db_secret_arn]
   }
 
-  # The app's config parameters, and no others.
+  # The app's config parameters. Note: AmazonSSMManagedInstanceCore above
+  # already allows ssm:GetParameter(s) on every parameter, so this does not
+  # narrow anything today; it records what the app needs. See the README.
   statement {
     sid       = "ReadAppParams"
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]

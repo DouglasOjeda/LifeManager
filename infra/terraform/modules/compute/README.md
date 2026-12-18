@@ -36,8 +36,10 @@ SSM Parameter Store /lifemanager/prod/
 | `AmazonSSMManagedInstanceCore` (AWS managed) | | SSM agent: shell access and deploy commands |
 | `AmazonEC2ContainerRegistryReadOnly` (AWS managed) | | Pull images from ECR |
 | `secretsmanager:GetSecretValue` | the RDS master user secret only | The app reads the DB password at connect time |
-| `ssm:GetParameter`, `ssm:GetParameters` | `parameter/lifemanager/prod/*` only | deploy.sh reads the app's config |
+| `ssm:GetParameter`, `ssm:GetParameters` | `parameter/lifemanager/prod/*` | deploy.sh reads the app's config (see the note below) |
 | `kms:Decrypt` | via SSM only | Decrypt the SecureString parameter (`aws/ssm` key) |
+
+**This does not really limit parameter access.** `AmazonSSMManagedInstanceCore` already allows `ssm:GetParameter` and `ssm:GetParameters` on every parameter (`Resource: *`), and IAM permissions add up, so the role can read any parameter in the account. The scoped statement only records what the app needs. That is low risk while this app is the only thing in the account. The real fix is to swap the managed policy for our own copy without those two actions (noted in ticket 029).
 
 **IMDSv2.** The instance metadata service at `169.254.169.254` is where software on the instance gets those temporary credentials. Version 1 answered any plain GET, so a bug that makes the app fetch a URL of the attacker's choosing (SSRF) could leak the credentials. Version 2 first requires a PUT to get a session token, which that kind of bug cannot do. We require v2 (`http_tokens = "required"`). The hop limit is 2 because a Docker container is one network hop further from the metadata service than the host; with the default of 1, the app inside its container could not get credentials.
 
