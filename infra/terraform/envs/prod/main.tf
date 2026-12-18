@@ -57,8 +57,12 @@ module "github_oidc" {
   source = "../../modules/github_oidc"
 
   # Exact case, as GitHub shows it. The trust policy compares it exactly.
-  github_repository  = "DouglasOjeda/LifeManager"
-  github_environment = "production"
+  # The ids are in the sub claim too (immutable subjects); they never change,
+  # even if the repo is renamed.
+  github_repository    = "DouglasOjeda/LifeManager"
+  github_owner_id      = 134354015
+  github_repository_id = 1497067583
+  github_environment   = "production"
 
   ecr_repository_arn          = module.compute.ecr_repository_arn
   instance_arn                = module.compute.instance_arn

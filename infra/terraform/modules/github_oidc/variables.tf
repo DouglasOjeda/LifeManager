@@ -5,13 +5,23 @@ variable "name" {
 }
 
 variable "github_repository" {
-  description = "owner/repo allowed to assume the deploy role, in the exact case GitHub shows it. IAM compares the token's sub claim case sensitively."
+  description = "owner/repo allowed to assume the deploy role, in the exact case GitHub shows it. IAM compares the names in the token's sub claim case sensitively."
   type        = string
 
   validation {
     condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.github_repository))
     error_message = "github_repository must be owner/repo, with no wildcard."
   }
+}
+
+variable "github_owner_id" {
+  description = "Numeric GitHub id of the repo's owner (gh api repos/<owner>/<repo> -q .owner.id). Part of the sub claim, because the repo uses immutable subjects."
+  type        = number
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub id of the repo (gh api repos/<owner>/<repo> -q .id). Part of the sub claim, because the repo uses immutable subjects."
+  type        = number
 }
 
 variable "github_environment" {

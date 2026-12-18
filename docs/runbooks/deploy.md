@@ -129,7 +129,7 @@ Revert the bad commit on `main` (`git revert <sha>`, PR, merge). The pipeline de
 | Where | Message | Cause and fix |
 | --- | --- | --- |
 | Check repository variables | `Repository variable X is not set` | Set it (section 2). |
-| Assume the deploy role | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The token's `sub` does not match the trust policy: the job did not run in `production`, the repo was renamed, or its case differs. `terraform output github_deploy_allowed_sub` shows what the role accepts. |
+| Assume the deploy role | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The token's `sub` does not match the trust policy: the job did not run in `production`, the repo was renamed, or GitHub's subject format changed. `terraform output github_deploy_allowed_sub` shows what the role accepts; the failed `AssumeRoleWithWebIdentity` event in CloudTrail shows what GitHub sent (`userIdentity.userName`). |
 | Job does not start | `Branch "x" is not allowed to deploy to production` | Expected: only `main` deploys. |
 | Deploy on the server | `InvalidInstanceId` | The server was replaced. Update `EC2_INSTANCE_ID`. |
 | Deploy on the server | status `Failed`, `deploy: FAILED: not healthy` | The new app did not start. Read the app log lines printed above it, then roll back the API. |

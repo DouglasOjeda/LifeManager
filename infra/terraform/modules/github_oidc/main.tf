@@ -12,11 +12,17 @@ data "aws_region" "current" {}
 locals {
   oidc_host = "token.actions.githubusercontent.com"
 
-  # The exact sub claim GitHub puts in the token of a job that runs in the
-  # given environment: repo:<owner>/<repo>:environment:<name>. Jobs without
-  # an environment get repo:<owner>/<repo>:ref:refs/heads/<branch> (or
-  # :pull_request), which does not match, so they cannot assume the role.
-  allowed_sub = "repo:${var.github_repository}:environment:${var.github_environment}"
+  # The repo has GitHub's immutable subjects turned on (use_immutable_subject
+  # in gh api repos/<owner>/<repo>/actions/oidc/customization/sub), so the
+  # owner and repo names in sub carry their numeric ids:
+  #   repo:<owner>@<owner id>/<repo>@<repo id>:environment:<name>
+  # A repo deleted and recreated under the same name gets a new id, so it
+  # cannot reuse this trust. Jobs without an environment get
+  # ...:ref:refs/heads/<branch> (or :pull_request), which does not match, so
+  # they cannot assume the role.
+  owner       = split("/", var.github_repository)[0]
+  repo        = split("/", var.github_repository)[1]
+  allowed_sub = "repo:${local.owner}@${var.github_owner_id}/${local.repo}@${var.github_repository_id}:environment:${var.github_environment}"
 }
 
 # ---------------------------------------------------------------------------
