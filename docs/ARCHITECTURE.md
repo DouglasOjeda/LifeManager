@@ -76,7 +76,7 @@ Go tools (`sqlc`, `goose`, `golangci-lint`) are pinned with the `tool` directive
 │   │   └── lib/               money formatting, dates, small utils
 │   └── public/                PWA icons
 └── infra/terraform/
-    ├── bootstrap/             One time: state bucket (local state)
+    ├── bootstrap/             One time: state bucket, budget, hosted zone (local state)
     ├── modules/               network, database, compute, frontend, github_oidc, billing
     └── envs/prod/             Wires modules together for the one real environment
 ```
@@ -224,7 +224,7 @@ Key choices and why:
 - **CloudFront in front of both.** Gives one origin (`app.<domain>`) for the web and the API, so cookies are simple and there is no CORS. CloudFront adds a secret header (`X-Origin-Verify`) when forwarding to EC2, and the Go server rejects `/api` requests without it, so people cannot skip CloudFront.
 - **No SSH.** No key pairs, port 22 closed. Shell access and deploys go through SSM.
 - **Terraform state** in an S3 bucket with native S3 locking (`use_lockfile = true`), created once by `infra/terraform/bootstrap`.
-- **A domain is required** (registered in Route 53, roughly $15/year for a `.com`). HTTPS is required for secure cookies and for the PWA install on iPhone.
+- **A domain is required** (registered at Porkbun, roughly $11 to $15/year for a `.com`; DNS is a Route 53 hosted zone created by `bootstrap`, and Porkbun points to its name servers). HTTPS is required for secure cookies and for the PWA install on iPhone.
 
 Rough monthly cost once running: EC2 t4g.small ~$12, RDS db.t4g.micro ~$12 to $15, public IPv4 ~$4, Route 53 zone $0.50, the rest pennies. Expect roughly $30/month. Check the AWS Pricing Calculator before applying because prices change.
 

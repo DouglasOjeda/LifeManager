@@ -48,6 +48,9 @@ Create the private network everything lives in. This costs nothing by itself, wh
 
 - From 005: the CI `terraform` job (`.github/workflows/ci.yml`) has a "Look for Terraform files" step that skips everything when `infra/terraform` has no `.tf` files. Once this ticket adds real files, replace that step with the `init -backend=false` and `validate` steps from scope item 4 rather than keeping the skip logic around. `fmt -check -recursive infra/terraform` is already there.
 - From 005: the job name must stay `terraform`, because branch protection on `main` requires a check with that exact name.
+- From 013: the state bucket is `lifemanager-tfstate-346057105433` (`terraform output state_bucket_name` in `bootstrap/`). Put it in the backend block.
+- From 013: the domain is `rouglifemanager.com`, registered at Porkbun, not Route 53. Its hosted zone is created by `bootstrap/` (with `prevent_destroy`), so `envs/prod` must never create an `aws_route53_zone`; look it up with `data "aws_route53_zone"` by `var.domain_name`. Put `domain_name = "rouglifemanager.com"` in `envs/prod/terraform.tfvars.example`.
+- From 013: `bootstrap/.terraform.lock.hcl` was locked for `darwin_arm64` and `linux_amd64` (`terraform providers lock -platform=...`) so CI on Linux can `init`. Do the same for `envs/prod`.
 
 ## Out of scope
 
