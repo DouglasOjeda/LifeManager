@@ -41,13 +41,7 @@ func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(
 		middleware.RequestID,
-		// Client IP from the TCP peer only, read with middleware.GetClientIP.
-		// chi's RealIP trusts any X-Forwarded-For a client sends, so it is
-		// spoofable. Once prod is CloudFront -> Caddy -> Go (ticket 016),
-		// switch to ClientIPFromHeader / ClientIPFromXFFTrustedProxies with
-		// the header that setup really sets, before ticket 007's per IP
-		// login rate limit relies on it.
-		middleware.ClientIPFromRemoteAddr,
+		clientIP(d.Config.IsProd()),
 		httpx.RequestLogger(d.Logger),
 		httpx.Recoverer(d.Logger),
 	)
@@ -75,6 +69,39 @@ func NewRouter(d Deps) http.Handler {
 		//   r.Mount("/budget", budget.Routes(deps))
 	})
 	return r
+}
+
+// prodProxyHops is the number of proxies in front of the server in prod:
+// CloudFront, then Caddy.
+const prodProxyHops = 2
+
+// clientIP returns the middleware that works out the client IP, read later
+// with middleware.GetClientIP (the login rate limiter keys on it).
+//
+// Locally nothing sits in front of the server, so it is the TCP peer.
+//
+// In prod a request goes viewer -> CloudFront -> Caddy -> Go, and
+// X-Forwarded-For grows by one entry per hop:
+//
+//   - CloudFront appends the viewer's IP to whatever the viewer sent.
+//   - Caddy trusts that header (trusted_proxies in the Caddyfile) and
+//     appends its own peer, the CloudFront edge.
+//
+// So Go sees "<anything the viewer made up>, <viewer>, <edge>" and the
+// client is the second entry from the right. Entries further left come from
+// the viewer and are ignored, so they cannot spoof it. A request with fewer
+// entries (the deploy health check talks to the container directly) gets no
+// client IP rather than a wrong one.
+//
+// Requests that skip CloudFront and hit Caddy directly could fake this, but
+// OriginVerify rejects every /api request without CloudFront's secret
+// header before any handler reads the IP. Never use chi's RealIP: it trusts
+// the leftmost value, which the client controls.
+func clientIP(prod bool) func(http.Handler) http.Handler {
+	if prod {
+		return middleware.ClientIPFromXFFTrustedProxies(prodProxyHops)
+	}
+	return middleware.ClientIPFromRemoteAddr
 }
 
 func notFound(w http.ResponseWriter, r *http.Request) {

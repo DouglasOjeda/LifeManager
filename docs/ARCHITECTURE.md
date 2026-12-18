@@ -157,7 +157,7 @@ There is no public signup. Users and households are created with the `lmctl` adm
 - Passwords: argon2id (`golang.org/x/crypto/argon2`) with a random 16 byte salt, stored in PHC string format. Minimum length 12.
 - Sessions: 32 random bytes, base64url, sent in cookie `lm_session` (`HttpOnly`, `Secure` in prod, `SameSite=Lax`, `Path=/`). The DB stores only `sha256(token)`. 30 day lifetime, sliding: extend on use when less than 15 days remain.
 - CSRF: every non GET request must have an `Origin` header matching `APP_ORIGIN`. Combined with `SameSite=Lax` this is enough for this app.
-- Login rate limit: in memory, per IP and per email, 10 attempts per 15 minutes. Fine because there is one server.
+- Login rate limit: in memory, per IP and per email, 10 attempts per 15 minutes. Fine because there is one server. In prod the client IP is the second entry from the right in `X-Forwarded-For` (CloudFront appends the viewer, Caddy appends the CloudFront edge); locally it is the TCP peer. Never trust the leftmost entry, which the client controls.
 - Same origin in prod: CloudFront serves the web app and forwards `/api/*` to the Go server, so no CORS is needed in prod. Locally Vite proxies `/api` to `localhost:8080`, so no CORS there either.
 - Security headers set by the Go server on API responses: `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`.
 - Secrets never go in the repo. Local uses `.env` (gitignored, with `.env.example` committed). Prod uses AWS Secrets Manager.

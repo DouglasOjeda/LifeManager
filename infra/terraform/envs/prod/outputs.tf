@@ -47,3 +47,18 @@ output "db_secret_arn" {
   description = "Secrets Manager ARN of the RDS managed master password (DB_SECRET_ARN). The ARN is not secret; the value is."
   value       = module.database.master_user_secret_arn
 }
+
+output "instance_id" {
+  description = "App server instance id (aws ssm start-session --target <id>; EC2_INSTANCE_ID for the deploy pipeline)."
+  value       = module.compute.instance_id
+}
+
+output "api_public_ip" {
+  description = "Elastic IP of the app server. api.<domain> points here."
+  value       = module.compute.public_ip
+}
+
+output "ecr_repository_url" {
+  description = "ECR repository for the API image (ECR_REPOSITORY_URL for the deploy pipeline)."
+  value       = module.compute.ecr_repository_url
+}

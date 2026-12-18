@@ -8,6 +8,11 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    # Generates the origin verify secret (modules/compute).
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 
   # State lives in the bucket bootstrap/ created. use_lockfile writes a small

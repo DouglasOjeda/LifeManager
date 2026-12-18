@@ -56,6 +56,10 @@ Every merge to `main` that passes CI deploys the API (build image, push to ECR, 
 
 - From 005: `ci.yml` has `concurrency: group: ci-${{ github.head_ref || github.ref }}` with `cancel-in-progress: true`. In a workflow called with `workflow_call`, the `github` context is the caller's, so on a push to `main` the standalone CI run (it also triggers on `push` to `main`) and the CI run nested in `deploy.yml` land in the same group `ci-refs/heads/main` and cancel each other, which would cancel the deploy. Fix it here: either drop the `push: main` trigger from `ci.yml` (the deploy runs CI anyway), or put `${{ github.workflow }}` in the group. Also give `deploy.yml` its own concurrency group with `cancel-in-progress: false`, so a second merge never kills a deploy halfway through migrations.
 - From 005: `ci.yml` sets top level `permissions: contents: read`. The deploy jobs need `id-token: write` on their own job; a called workflow cannot get more permissions than its caller grants.
+- From 016: root outputs `instance_id` and `ecr_repository_url` exist for the GitHub variables. The OIDC policy also needs the repo ARN and the instance ARN; add `aws_ecr_repository.api.arn` and `aws_instance.app.arn` as outputs of `modules/compute` (they are not there yet).
+- From 016: `deploy.sh` is `/opt/lifemanager/deploy.sh <tag>`. `AWS-RunShellScript` runs as root, so `sudo` is harmless. It accepts tags of letters, digits, `_ . -` up to 128 chars (a full 40 char sha is fine), prints progress with a `deploy:` prefix, and on failure exits non zero after printing the app's last log lines and the rollback command.
+- From 016: ECR tags are immutable. Re running the deploy for the same sha (a retried workflow or `workflow_dispatch`) fails at push with "tag already exists". Skip the build and push when the tag is already there (`aws ecr describe-images --repository-name lifemanager-api --image-ids imageTag=$SHA`) and go straight to the SSM deploy.
+- From 016: replacing the instance (`terraform apply -replace=module.compute.aws_instance.app`) changes its id, so `EC2_INSTANCE_ID` must be updated. Document that next to the variables.
 
 ## Out of scope
 

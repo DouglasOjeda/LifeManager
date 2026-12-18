@@ -1,0 +1,15 @@
+# Keep the build context small and free of local files. The RDS CA bundle
+# (internal/platform/db/certs/*.pem) is embedded in the binary, so never
+# ignore *.pem here.
+Dockerfile
+.dockerignore
+bin/
+tmp/
+server
+lmctl
+*.test
+*.out
+coverage.out
+*.coverprofile
+.env
+.env.*

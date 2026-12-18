@@ -45,6 +45,9 @@ Pass `origin_verify_secret` from the compute module output into this module in `
 ## Notes from earlier tickets
 
 - From 013: the domain is registered at Porkbun; the hosted zone comes from `bootstrap/` (look it up with `data "aws_route53_zone"`, never create one here). ACM DNS validation only completes once Porkbun points at the Route 53 name servers (`dig +short NS rouglifemanager.com` shows `awsdns`), otherwise `aws_acm_certificate_validation` hangs until it times out.
+- From 016: the secret is `module.compute.origin_verify_secret` (sensitive). Wire it as `origin_verify_secret = module.compute.origin_verify_secret`. It is also in Parameter Store at `/lifemanager/prod/origin_verify_secret`.
+- From 016: keep the managed `AllViewerExceptHostHeader` origin request policy for `/api/*`. Forwarding the viewer's `Host` (`app.<domain>`) would not match Caddy's `api.<domain>` site, and Caddy would answer nothing useful.
+- From 016: the app takes the client IP from `X-Forwarded-For`, second entry from the right (CloudFront appends the viewer, Caddy appends the CloudFront edge; `prodProxyHops = 2` in `api/internal/platform/server/server.go`). CloudFront adds the header on every origin request whatever the policy, so nothing to configure, but it must be checked once live. Add to the acceptance checks: fail one login on `https://app.<domain>`, then on the server `sudo journalctl -u lifemanager | grep 'login failed'` must show your public IP (`curl -s https://checkip.amazonaws.com`). A CloudFront address means the count is too low (clients can share or dodge rate limits: fix right away); an empty `ip` means it is too high. If another proxy is ever added in front of Caddy, change the count.
 
 ## Out of scope
 
