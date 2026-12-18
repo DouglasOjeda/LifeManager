@@ -41,7 +41,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 016 | [Terraform: ECR, EC2, Caddy, IAM](016-terraform-compute.md) | 015 | [x] |
 | 017 | [Terraform: S3 + CloudFront for the web app](017-terraform-frontend.md) | 016 | [x] |
 | 018 | [Deploy pipeline: GitHub Actions with OIDC](018-deploy-pipeline.md) | 005, 017 | [x] |
-| 019 | [First production deploy and iPhone install](019-first-deploy.md) **[manual]** | 012, 018 | [ ] |
+| 019 | [First production deploy and iPhone install](019-first-deploy.md) **[manual]** | 012, 018 | [x] |
 | 020 | [Expenses and income API](020-expenses-api.md) | 010, 011 | [ ] |
 | 021 | [Quick add, expense detail and edit UI](021-quick-add-ui.md) | 012, 020 | [ ] |
 | 022 | [Yearly plan API](022-plan-api.md) | 020 | [ ] |

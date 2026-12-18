@@ -81,7 +81,7 @@ The database only accepts connections from the app server, so tunnel through it 
    cd infra/terraform/envs/prod
    terraform output db_address
    aws ec2 describe-instances --profile lifemanager \
-     --filters Name=tag:Name,Values=lifemanager Name=instance-state-name,Values=running \
+     --filters Name=tag:Name,Values=lifemanager-app Name=instance-state-name,Values=running \
      --query 'Reservations[].Instances[].InstanceId' --output text
    ```
 2. Open the tunnel (leave it running):
