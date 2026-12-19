@@ -18,6 +18,10 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
+	if got := cfg.Location.String(); got != "America/Chicago" {
+		t.Errorf("Location = %s, want America/Chicago", got)
+	}
+	cfg.Location = nil // compared above; *time.Location is a pointer
 	want := Config{
 		Env:       EnvLocal,
 		HTTPAddr:  ":8080",
@@ -41,10 +45,15 @@ func TestLoadOverrides(t *testing.T) {
 		"APP_ORIGIN":           "https://app.example.com/",
 		"ORIGIN_VERIFY_SECRET": "s3cret",
 		"LOG_LEVEL":            "debug",
+		"APP_TIMEZONE":         "America/New_York",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
+	if got := cfg.Location.String(); got != "America/New_York" {
+		t.Errorf("Location = %s, want America/New_York", got)
+	}
+	cfg.Location = nil
 	want := Config{
 		Env:                EnvProd,
 		HTTPAddr:           ":9000",
@@ -96,6 +105,11 @@ func TestLoadErrors(t *testing.T) {
 			name: "bad port",
 			env:  map[string]string{"DB_SECRET_ARN": "arn", "DB_HOST": "h", "DB_NAME": "n", "DB_PORT": "99999"},
 			want: []string{`DB_PORT must be a port number, got "99999"`},
+		},
+		{
+			name: "unknown time zone",
+			env:  map[string]string{"DATABASE_URL": "postgres://x", "APP_TIMEZONE": "Mars/Olympus"},
+			want: []string{`APP_TIMEZONE must be an IANA time zone like America/Chicago, got "Mars/Olympus"`},
 		},
 		{
 			name: "every problem at once",

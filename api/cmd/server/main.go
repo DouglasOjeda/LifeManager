@@ -18,6 +18,7 @@ import (
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
+	"github.com/DouglasOjeda/LifeManager/api/internal/platform/clock"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/db"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/logging"
@@ -98,6 +99,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 			Auth:       authSvc,
 			Accounts:   accounts.NewService(queries),
 			Categories: categories.NewService(queries),
+			Clock:      clock.NewSystem(cfg.Location),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
@@ -108,7 +110,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("listening", "addr", cfg.HTTPAddr, "env", cfg.Env)
+		logger.Info("listening", "addr", cfg.HTTPAddr, "env", cfg.Env, "timezone", cfg.Location.String())
 		errCh <- srv.ListenAndServe()
 	}()
 

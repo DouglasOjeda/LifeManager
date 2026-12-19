@@ -16,6 +16,8 @@ import (
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
+	"github.com/DouglasOjeda/LifeManager/api/internal/modules/budget"
+	"github.com/DouglasOjeda/LifeManager/api/internal/platform/clock"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/httpx"
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
@@ -34,6 +36,8 @@ type Deps struct {
 	Auth       *auth.Service
 	Accounts   *accounts.Service
 	Categories *categories.Service
+	// Clock says what "today" is, in APP_TIMEZONE.
+	Clock clock.Clock
 }
 
 // NewRouter returns the app's HTTP handler.
@@ -65,8 +69,8 @@ func NewRouter(d Deps) http.Handler {
 		r.Mount("/categories", categories.Routes(d.Categories))
 
 		// Other core routes mount here too. Modules mount under their own
-		// prefix:
-		//   r.Mount("/budget", budget.Routes(deps))
+		// prefix.
+		r.Mount("/budget", budget.Routes(budget.Deps{Queries: d.Queries, Clock: d.Clock}))
 	})
 	return r
 }

@@ -53,7 +53,7 @@ Go tools (`sqlc`, `goose`, `golangci-lint`) are pinned with the `tool` directive
 │   │   ├── queries/           sqlc query files, one per table group
 │   │   └── embed.go           embeds migrations into the binary
 │   ├── internal/
-│   │   ├── platform/          Cross cutting: config, logging, db pool, httpx helpers, testutil
+│   │   ├── platform/          Cross cutting: config, logging, db pool, httpx helpers, clock, testutil
 │   │   ├── store/             sqlc generated code (do not edit by hand)
 │   │   ├── core/              Shared by all modules
 │   │   │   ├── auth/          users, sessions, login, middleware
@@ -119,6 +119,10 @@ Rules:
 **Accounts.** Labels only in iteration 1: no balances. See DESIGN.md "Accounts: labels only, on purpose".
 
 **Deletes.** Accounts and categories are archived (`archived_at TIMESTAMPTZ NULL`), not deleted, because transactions point at them. Transactions are hard deleted.
+
+**Household foreign keys.** Tables that only control access (`household_members`, `sessions`) use `ON DELETE CASCADE` on `household_id`. Tables that hold user data (accounts, categories, transactions, plans, recurring) do not, so deleting a household fails instead of silently wiping financial history.
+
+**Same household references.** A user data row that points at another user data row (a transaction at its category and account, a plan at its subcategory) uses a composite foreign key, `FOREIGN KEY (household_id, category_id) REFERENCES categories(household_id, id)`, so the database itself refuses a reference into another household. The target table needs `UNIQUE (household_id, id)`; `categories` and `financial_accounts` have it.
 
 ## Households and roles
 
