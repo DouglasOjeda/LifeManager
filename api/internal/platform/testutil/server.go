@@ -13,6 +13,7 @@ import (
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
+	"github.com/DouglasOjeda/LifeManager/api/internal/platform/clock"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/server"
 	"github.com/DouglasOjeda/LifeManager/api/internal/store"
@@ -29,8 +30,17 @@ type TestServer struct {
 }
 
 // NewTestServer starts the real router (every middleware and route) on a
-// fresh schema from NewTestDB. Both are closed when the test ends.
+// fresh schema from NewTestDB. Both are closed when the test ends. Its
+// clock is the real one in UTC; use NewTestServerWithClock when the test
+// depends on today's date.
 func NewTestServer(t *testing.T) *TestServer {
+	t.Helper()
+	return NewTestServerWithClock(t, clock.NewSystem(time.UTC))
+}
+
+// NewTestServerWithClock is NewTestServer with clk as the server's clock,
+// for example clock.Fixed to pin "today".
+func NewTestServerWithClock(t *testing.T, clk clock.Clock) *TestServer {
 	t.Helper()
 	pool := NewTestDB(t)
 	q := store.New(pool)
@@ -42,6 +52,7 @@ func NewTestServer(t *testing.T) *TestServer {
 		Auth:       auth.NewService(q),
 		Accounts:   accounts.NewService(q),
 		Categories: categories.NewService(q),
+		Clock:      clk,
 	}))
 	t.Cleanup(srv.Close)
 	return &TestServer{Server: srv, Pool: pool}

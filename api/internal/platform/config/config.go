@@ -7,7 +7,15 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"time"
+
+	// Embeds the time zone database, so APP_TIMEZONE loads even on an image
+	// without /usr/share/zoneinfo.
+	_ "time/tzdata"
 )
+
+// DefaultTimezone is APP_TIMEZONE when it is not set.
+const DefaultTimezone = "America/Chicago"
 
 // Environments the app knows about.
 const (
@@ -31,6 +39,8 @@ type Config struct {
 	OriginVerifySecret string
 	// LogLevel is the minimum level that gets logged.
 	LogLevel slog.Level
+	// Location is APP_TIMEZONE. "Today" anywhere in the API is today here.
+	Location *time.Location
 }
 
 // IsProd reports whether the app runs in production.
@@ -148,6 +158,13 @@ func Load(getenv func(string) string) (Config, error) {
 	if err := cfg.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		invalid = append(invalid, fmt.Sprintf("LOG_LEVEL must be debug, info, warn or error, got %q", getenv("LOG_LEVEL")))
 	}
+
+	tz := get("APP_TIMEZONE", DefaultTimezone)
+	loc, err := time.LoadLocation(tz)
+	if err != nil || tz == "Local" {
+		invalid = append(invalid, fmt.Sprintf("APP_TIMEZONE must be an IANA time zone like %s, got %q", DefaultTimezone, tz))
+	}
+	cfg.Location = loc
 
 	if err := problems(missing, invalid); err != nil {
 		return Config{}, err

@@ -75,6 +75,11 @@ GET response:
 
 `internal/modules/budget/plan/`: service, handlers, routes, tests. Build the response in Go from two queries (categories tree + plan rows for the year).
 
+## Notes from earlier tickets
+
+- From 020, composite foreign keys: write `plan_amounts.category_id` as `FOREIGN KEY (household_id, category_id) REFERENCES categories(household_id, id)` instead of the plain `REFERENCES categories(id)` above, and no `ON DELETE CASCADE` on `household_id`. Both rules are now in ARCHITECTURE.md "Data rules".
+- From 020, module wiring: `internal/modules/budget/routes.go` mounts each budget package. Add `r.Mount("/plan", plan.Routes(plan.NewService(d.Queries, d.Clock)))` there; `RequireAuth` already covers the module, so routes only add `auth.CanWrite` to writes. "Today" (current year defaults) comes from `clock.Today(d.Clock)` in `platform/clock`; tests pin it with `testutil.NewTestServerWithClock(t, clock.Fixed(...))`.
+
 ## Out of scope
 
 Plan history/versions, percent based plans, rollover.

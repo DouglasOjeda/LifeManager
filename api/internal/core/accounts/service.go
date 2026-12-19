@@ -24,7 +24,9 @@ import (
 const MaxNameLen = 60
 
 // pgUniqueViolation is the Postgres code for a unique index violation. The
-// only unique index on financial_accounts is the active name per household.
+// only unique index a write can break on financial_accounts is the active
+// name per household (the (household_id, id) key for composite foreign keys
+// cannot clash, since id is the primary key).
 const pgUniqueViolation = "23505"
 
 var last4Pattern = regexp.MustCompile(`^[0-9]{4}$`)

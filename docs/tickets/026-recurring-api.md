@@ -94,6 +94,13 @@ Called from: the hourly background job (run for every household), and at the sta
 - Month overview (024): fill `pending_recurring_count` (pending occurrences due on or before the end of that month).
 - Transaction detail (020): fill `recurring: {"rule_id","name"}` via the occurrence.
 
+## Notes from earlier tickets
+
+- From 020, composite foreign keys (ARCHITECTURE.md "Data rules"): `recurring_rules.category_id` and `account_id` should be `FOREIGN KEY (household_id, category_id) REFERENCES categories(household_id, id)` and the same against `financial_accounts(household_id, id)` (both have the unique key now), and no `ON DELETE CASCADE` on `household_id`. For `transactions.recurring_occurrence_id`, a composite key needs `UNIQUE (household_id, id)` on `recurring_occurrences` and must use `ON DELETE SET NULL (recurring_occurrence_id)` (Postgres 15+ column list), or a plain `SET NULL` would also try to null `household_id`.
+- From 020, transactions code to extend: the column `transactions.recurring_occurrence_id` exists with no FK. `CreateTransaction` does not set it, so add it as a `sqlc.narg` (or a separate insert query) for occurrences. `Transaction.Recurring` (`*RecurringRef{rule_id, name}`) is always `nil` today: add a `LEFT JOIN recurring_occurrences ... LEFT JOIN recurring_rules ...` to both `GetTransaction` and `ListTransactions`, keeping the two column lists identical (the list rows are converted to `GetTransactionRow`). `created_by` is nullable, so entries the app adds itself can leave it NULL.
+- From the 020 review, transactions: `transactions.Service.Update` reads the row, checks it, then writes, without a database transaction. Two edits at once could lose one, which is fine for two people. Confirming an occurrence is different: creating the transaction and marking the occurrence `confirmed` must happen in one `pgx.BeginFunc`, or a crash halfway leaves a pending occurrence that already has its expense. If the service needs to work inside a tx, give it a constructor that takes `*store.Queries` built from the tx (`store.New(tx)`), the way `SeedDefaults` does.
+- From 020, validation to reuse: `transactions.Service.check` holds the category/account rules (subcategory only, same household, active on create). Rules need the same; consider exporting a small helper rather than copying it.
+
 ## Out of scope
 
 Weekly/biweekly cadence (paychecks every two weeks are a good iteration 2 add), notifications.

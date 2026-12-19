@@ -57,6 +57,11 @@ One endpoint that gives the month screen everything it needs: totals, the result
 - `internal/modules/budget/overview/`. Two or three aggregate queries (actuals grouped by category for the month, actuals year to date for yearly items, plan rows for the year), combined with the categories tree in Go. No per category queries.
 - Invalid month → 400.
 
+## Notes from earlier tickets
+
+- From 020, sums: `SumTransactions` in `api/db/queries/transactions.sql` already computes spending the way this ticket wants (`-amount_cents` for expenses, refunds reduce it; `amount_cents` for income) and the discount total (`original_cents + amount_cents` where an original is set). Reuse the same expressions so the month screen and the expense list totals always agree. `transactions_category_date_idx (household_id, category_id, occurred_on)` exists for the per subcategory month sums.
+- From 020, "today" for current/past/future month comes from `clock.Today(clock)` in `platform/clock` (APP_TIMEZONE). Mount the overview package in `internal/modules/budget/routes.go`.
+
 ## Out of scope
 
 Year view (028), charts, account breakdowns.

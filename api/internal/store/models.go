@@ -239,6 +239,22 @@ type Session struct {
 	CreatedAt   time.Time   `json:"created_at"`
 }
 
+type Transaction struct {
+	ID                    uuid.UUID     `json:"id"`
+	HouseholdID           uuid.UUID     `json:"household_id"`
+	OccurredOn            pgtype.Date   `json:"occurred_on"`
+	AmountCents           int64         `json:"amount_cents"`
+	CategoryID            uuid.UUID     `json:"category_id"`
+	AccountID             uuid.UUID     `json:"account_id"`
+	Description           string        `json:"description"`
+	Notes                 string        `json:"notes"`
+	OriginalCents         pgtype.Int8   `json:"original_cents"`
+	RecurringOccurrenceID uuid.NullUUID `json:"recurring_occurrence_id"`
+	CreatedBy             uuid.NullUUID `json:"created_by"`
+	CreatedAt             time.Time     `json:"created_at"`
+	UpdatedAt             time.Time     `json:"updated_at"`
+}
+
 type User struct {
 	ID           uuid.UUID  `json:"id"`
 	Email        string     `json:"email"`
