@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   useRef,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -24,6 +25,8 @@ export interface OverlayProps {
   placement: string;
   /** Classes for the panel itself. */
   panelClassName: string;
+  /** Inline style for the positioning wrapper (Sheet sizes it to the visible screen). */
+  style?: CSSProperties;
   children: ReactNode;
 }
 
@@ -40,6 +43,7 @@ export function Overlay({
   role = "dialog",
   placement,
   panelClassName,
+  style,
   children,
 }: OverlayProps) {
   const id = useId();
@@ -96,7 +100,7 @@ export function Overlay({
   };
 
   return createPortal(
-    <div className={`fixed inset-0 z-40 flex ${placement}`}>
+    <div className={`fixed inset-0 z-40 flex ${placement}`} style={style}>
       <div
         aria-hidden="true"
         data-testid="overlay-backdrop"

@@ -5,6 +5,7 @@ import { ToastProvider } from "@/core/ui/Toast";
 import { HomeIcon, SettingsIcon } from "./icons";
 import { modules, type ModuleDefinition } from "./modules";
 import { isRouteHandle } from "./routeHandle";
+import { UpdateBanner } from "./UpdateBanner";
 
 interface NavItem {
   id: string;
@@ -56,6 +57,7 @@ export function Layout() {
             {activeModule && activeModule.nav.length > 1 && (
               <ModuleNav module={activeModule} />
             )}
+            <UpdateBanner />
           </header>
 
           <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">

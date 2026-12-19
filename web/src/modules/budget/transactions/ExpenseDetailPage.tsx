@@ -1,0 +1,158 @@
+import { useState, type ReactNode } from "react";
+import { useNavigate, useParams } from "react-router";
+import { ApiError } from "@/core/api/client";
+import { usePermissions } from "@/core/auth/usePermissions";
+import { BackLink } from "@/core/ui/BackLink";
+import { Button } from "@/core/ui/Button";
+import { ConfirmDialog } from "@/core/ui/ConfirmDialog";
+import { EmptyState } from "@/core/ui/EmptyState";
+import { ErrorBanner } from "@/core/ui/ErrorBanner";
+import { Spinner } from "@/core/ui/Spinner";
+import { useToast } from "@/core/ui/toastContext";
+import { formatLongDate } from "@/lib/dates";
+import { formatCents } from "@/lib/money";
+import { useDeleteTransaction, useTransaction, type Transaction } from "./api";
+import { useQuickAdd } from "./quickAddContext";
+
+// Until 025 builds drill down, the temporary list is where entries live.
+const listPath = "/budget/expenses";
+
+/** One expense or income entry (DESIGN.md screen 4), with Edit and Delete. */
+export function ExpenseDetailPage() {
+  const { id = "" } = useParams();
+  const tx = useTransaction(id);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <BackLink to={listPath} label="Expenses" />
+      {tx.isPending && <Spinner label="Loading" />}
+      {tx.isError &&
+        (tx.error instanceof ApiError && tx.error.status === 404 ? (
+          <EmptyState
+            title="Entry not found"
+            message="It may have been deleted."
+          />
+        ) : (
+          <ErrorBanner error={tx.error} onRetry={() => void tx.refetch()} />
+        ))}
+      {tx.data && <Detail tx={tx.data} />}
+    </div>
+  );
+}
+
+function Detail({ tx }: { tx: Transaction }) {
+  const { canWrite } = usePermissions();
+  const quickAdd = useQuickAdd();
+  const remove = useDeleteTransaction();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
+
+  const doDelete = () => {
+    setDeleteError(null);
+    remove.mutate(tx.id, {
+      onSuccess: () => {
+        toast.show({ message: `Deleted ${formatCents(tx.display_cents)}` });
+        void navigate(listPath, { replace: true });
+      },
+      onError: (err) => {
+        setConfirmDelete(false);
+        setDeleteError(err);
+      },
+    });
+  };
+
+  const label = tx.is_refund
+    ? "Refund"
+    : tx.kind === "income"
+      ? "Income"
+      : null;
+
+  return (
+    <>
+      <section className="flex flex-col items-center gap-1 py-4 text-center">
+        {label && (
+          <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-800">
+            {label}
+          </span>
+        )}
+        <p className="text-4xl font-semibold text-slate-900 tabular-nums">
+          {formatCents(tx.display_cents)}
+        </p>
+        <p
+          className={
+            tx.description ? "text-lg text-slate-800" : "text-lg text-slate-500"
+          }
+        >
+          {tx.description || tx.category.name}
+        </p>
+      </section>
+
+      <dl className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+        <Row label="Date">{formatLongDate(tx.occurred_on)}</Row>
+        <Row label="Category">
+          {tx.category.parent_name} › {tx.category.name}
+        </Row>
+        <Row label="Account">{tx.account.name}</Row>
+        {tx.original_cents !== null && (
+          <Row label="Original">
+            {formatCents(tx.original_cents)}
+            {tx.discount_cents !== null && (
+              <span className="text-teal-700">
+                {" "}
+                (saved {formatCents(tx.discount_cents)})
+              </span>
+            )}
+          </Row>
+        )}
+        <Row label="Notes">
+          {tx.notes ? (
+            <span className="whitespace-pre-wrap">{tx.notes}</span>
+          ) : (
+            <span className="text-slate-400">—</span>
+          )}
+        </Row>
+      </dl>
+
+      {deleteError !== null && <ErrorBanner error={deleteError} />}
+
+      {canWrite && (
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => quickAdd.open({ transaction: tx })}
+          >
+            Edit
+          </Button>
+          <Button
+            variant="dangerOutline"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete
+          </Button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title={`Delete this ${tx.kind === "income" ? "income" : "expense"}?`}
+        message={`${formatCents(tx.display_cents)} · ${tx.category.name} on ${formatLongDate(tx.occurred_on)}. This cannot be undone.`}
+        confirmLabel="Delete"
+        destructive
+        pending={remove.isPending}
+        onConfirm={doDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
+    </>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-12 items-baseline justify-between gap-4 px-4 py-3">
+      <dt className="shrink-0 text-sm text-slate-500">{label}</dt>
+      <dd className="min-w-0 text-right text-slate-900">{children}</dd>
+    </div>
+  );
+}

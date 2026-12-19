@@ -1,6 +1,9 @@
 import { Icon } from "@/app/icons";
 import type { ModuleDefinition } from "@/app/modules";
 import { BudgetHomePage } from "./BudgetHomePage";
+import { BudgetLayout } from "./BudgetLayout";
+import { ExpenseDetailPage } from "./transactions/ExpenseDetailPage";
+import { ExpenseListPage } from "./transactions/ExpenseListPage";
 
 export const budgetModule: ModuleDefinition = {
   id: "budget",
@@ -15,8 +18,34 @@ export const budgetModule: ModuleDefinition = {
   ),
   basePath: "/budget",
   routes: [
-    { index: true, element: <BudgetHomePage />, handle: { title: "Budget" } },
+    {
+      // Every budget screen gets the + button and the quick add sheet.
+      element: <BudgetLayout />,
+      children: [
+        {
+          index: true,
+          element: <BudgetHomePage />,
+          handle: { title: "Budget" },
+        },
+        {
+          path: "expenses",
+          handle: { title: "Expenses" },
+          children: [
+            // Temporary list until 025's drill down replaces it.
+            { index: true, element: <ExpenseListPage /> },
+            {
+              path: ":id",
+              element: <ExpenseDetailPage />,
+              handle: { title: "Expense" },
+            },
+          ],
+        },
+      ],
+    },
   ],
-  nav: [{ label: "Overview", path: "/budget" }],
+  nav: [
+    { label: "Overview", path: "/budget" },
+    { label: "Expenses", path: "/budget/expenses" },
+  ],
   enabled: true,
 };

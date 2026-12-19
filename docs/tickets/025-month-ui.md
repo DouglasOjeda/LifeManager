@@ -51,6 +51,11 @@ Clean and calm. Numbers right aligned, tabular figures (`font-variant-numeric: t
 ## Notes from earlier tickets
 
 - From 012: `CategoryPicker` has no way to open scrolled to one parent yet. Add an optional prop for it here (each parent group is a `section` labelled by the parent name).
+- From 021: every budget screen sits under `BudgetLayout` (`web/src/modules/budget/BudgetLayout.tsx`), a layout route in `budgetModule.routes`. It owns the + button, the quick add sheet and the toast's Undo. Add the new screens as its children so they get the + button.
+- From 021: to preselect a subcategory, call `useQuickAdd().open({ category: { id, kind } })` (`transactions/quickAddContext.ts`). Today the + button itself opens with nothing preselected. For "the + button preselects this subcategory", give `BudgetLayout` a way to know the current subcategory (for example read the `:categoryId` route param in the layout, or let the page set a default through the context) and pass it as `category` when + is tapped. `QuickAddSheet` takes it as `initialCategory`.
+- From 021: removing the temporary list means deleting `transactions/ExpenseListPage.tsx`, its route (the `expenses` index in `budget/module.tsx`), the "Expenses" item in `budgetModule.nav`, and its tests at the bottom of `ExpenseDetailPage.test.tsx`. `ExpenseDetailPage` links back to `/budget/expenses` (`listPath`) and goes there after a delete: point both at the drill down instead (the entry's subcategory list for that month is a good target; `tx.category` has `id` and `parent_id`).
+- From 021: `lib/dates.ts` has `currentMonth()`, `todayISO()`, `yesterdayISO()`, `formatLongDate()` ("Thu, Dec 3, 2026") and `formatShortDate()` ("Dec 3"), all on the phone's local calendar. Day group labels ("Today", "Yesterday", "Wed, Dec 3") can build on them.
+- From 021: transaction mutations already invalidate `["budget","month"]` and `["budget","year"]`, so put `monthKeys` under that prefix and the month screen refreshes after quick add, edit, delete and Undo. Nothing is updated optimistically yet.
 
 ## Out of scope
 
