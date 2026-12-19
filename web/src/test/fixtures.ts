@@ -1,6 +1,7 @@
 import type { Account } from "@/core/accounts/api";
 import type { ParentCategory, PlanPeriod } from "@/core/categories/api";
 import type { Me } from "@/core/auth/api";
+import type { Transaction } from "@/modules/budget/transactions/api";
 import { testMe } from "./renderApp";
 
 export const viewerMe: Me = {
@@ -83,3 +84,26 @@ export function seededTree(): ParentCategory[] {
     }),
   }));
 }
+
+/** A discounted grocery run on the Amex, as GET /budget/transactions/{id} returns it. */
+export const groceriesTx: Transaction = {
+  id: "tx-1",
+  occurred_on: "2026-12-03",
+  amount_cents: -4512,
+  display_cents: 4512,
+  is_refund: false,
+  kind: "expense",
+  description: "HEB weekly shop",
+  notes: "",
+  original_cents: 5200,
+  discount_cents: 688,
+  category: {
+    id: "food-groceries",
+    name: "Groceries",
+    parent_id: "food",
+    parent_name: "Food",
+  },
+  account: { id: "acc-amex", name: "Amex", type: "credit_card" },
+  recurring: null,
+  created_at: "2026-12-03T15:00:00Z",
+};

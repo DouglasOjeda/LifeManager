@@ -81,9 +81,15 @@ describe("RequireAuth", () => {
   });
 
   it("clears cached data and goes to /login when another request gets a 401", async () => {
+    // Budget screens prefetch accounts, so /accounts answers like the
+    // server: fine while logged in, 401 once the session is gone.
+    const loggedIn = () => session.loggedIn;
     const { session } = stubSession({
       loggedIn: true,
-      extra: { "GET /accounts": unauthenticated },
+      extra: {
+        "GET /accounts": () =>
+          loggedIn() ? jsonResponse(200, { items: [] }) : unauthenticated(),
+      },
     });
     const { router, queryClient } = renderApp("/budget");
     await screen.findByText("Budget coming soon", { exact: false });

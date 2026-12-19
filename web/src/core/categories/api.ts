@@ -64,7 +64,8 @@ export const categoryKeys = {
     [...categoryKeys.all, "tree", { includeArchived }] as const,
 };
 
-function treeQuery(includeArchived: boolean) {
+/** The query behind useCategoryTree, also for prefetching. */
+export function categoryTreeQuery(includeArchived = false) {
   return {
     queryKey: categoryKeys.tree(includeArchived),
     queryFn: async () => {
@@ -81,7 +82,7 @@ function treeQuery(includeArchived: boolean) {
 export function useCategoryTree({
   includeArchived = false,
 }: { includeArchived?: boolean } = {}) {
-  return useQuery(treeQuery(includeArchived));
+  return useQuery(categoryTreeQuery(includeArchived));
 }
 
 /**
@@ -100,7 +101,7 @@ export function useCategoryOptions({
       toCategoryOptions(tree, { kind }),
     [kind],
   );
-  return useQuery({ ...treeQuery(includeArchived), select });
+  return useQuery({ ...categoryTreeQuery(includeArchived), select });
 }
 
 /** Wraps a write so that, success or not, every tree query refetches. */

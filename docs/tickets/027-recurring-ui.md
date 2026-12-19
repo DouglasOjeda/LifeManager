@@ -25,6 +25,7 @@ Manage recurring rules and confirm pending ones with one tap.
 ## Notes from earlier tickets
 
 - From 012: add the Recurring link to the `links` list at the top of `web/src/app/pages/SettingsPage.tsx`, and the route as another child of `settings` in `web/src/app/routes.tsx`. The account picker can be a `Select` over `useAccounts()`; the subcategory picker is `CategoryPicker`. Delete needs `ConfirmDialog` (`core/ui`).
+- From 021: the expense detail (`web/src/modules/budget/transactions/ExpenseDetailPage.tsx`) has no Recurring row yet. When 026 fills `recurring` on the transaction, add a `Row label="Recurring"` with `tx.recurring.name` (only when it is not null), next to "Make recurring". The `Transaction` type in `transactions/api.ts` already has `recurring: { rule_id, name } | null`.
 
 ## Out of scope
 

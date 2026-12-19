@@ -12,7 +12,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      // "prompt", not "autoUpdate": a new deploy must never reload the open
+      // app on its own, or a half typed expense is lost. The shell shows a
+      // "tap to update" banner instead (app/UpdateBanner.tsx).
+      registerType: "prompt",
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       manifest: {
         name: "Life Manager",

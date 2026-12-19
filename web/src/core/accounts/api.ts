@@ -48,11 +48,9 @@ export const accountKeys = {
     [...accountKeys.all, "list", { includeArchived }] as const,
 };
 
-/** The household's accounts, sorted. Archived ones only when asked for. */
-export function useAccounts({
-  includeArchived = false,
-}: { includeArchived?: boolean } = {}) {
-  return useQuery({
+/** The query behind useAccounts, also for prefetching. */
+export function accountsQuery(includeArchived = false) {
+  return {
     queryKey: accountKeys.list(includeArchived),
     queryFn: async () => {
       const path = includeArchived
@@ -61,7 +59,14 @@ export function useAccounts({
       const body = await apiFetch<{ items: Account[] }>(path);
       return body.items;
     },
-  });
+  };
+}
+
+/** The household's accounts, sorted. Archived ones only when asked for. */
+export function useAccounts({
+  includeArchived = false,
+}: { includeArchived?: boolean } = {}) {
+  return useQuery(accountsQuery(includeArchived));
 }
 
 /** Wraps a write so that, success or not, every account list refetches. */
