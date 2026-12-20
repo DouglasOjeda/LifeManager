@@ -1,6 +1,6 @@
 // Package budget is the budget module: expenses and income, the yearly
-// plan, and later the month and year views and recurring expenses. It may import
-// core and platform, never another module.
+// plan, the month overview, and later the year view and recurring
+// expenses. It may import core and platform, never another module.
 package budget
 
 import (
@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
+	"github.com/DouglasOjeda/LifeManager/api/internal/modules/budget/overview"
 	"github.com/DouglasOjeda/LifeManager/api/internal/modules/budget/plan"
 	"github.com/DouglasOjeda/LifeManager/api/internal/modules/budget/transactions"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/clock"
@@ -31,5 +32,6 @@ func Routes(d Deps) chi.Router {
 	r.Use(auth.RequireAuth)
 	r.Mount("/transactions", transactions.Routes(transactions.NewService(d.Queries, d.Clock)))
 	r.Mount("/plans", plan.Routes(plan.NewService(d.Pool)))
+	r.Mount("/months", overview.Routes(overview.NewService(d.Queries, d.Clock)))
 	return r
 }

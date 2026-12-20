@@ -46,6 +46,7 @@ Same definitions as 024 (yearly items separate, refunds reduce actuals). One agg
 ## Notes from earlier tickets
 
 - From 022, a `plan_amounts` row only counts when its shape matches the subcategory's current `plan_period`: `(p.month IS NULL) = (c.plan_period = 'yearly')`. Ignore the rest (they linger after a period switch). Yearly items are never spread into months.
+- From 024, the month numbers come from `overview.Service.Month`; its package comment in `api/internal/modules/budget/overview/service.go` lists every definition (actual, spending, planned, over, yearly items, yearly income in no total). "Numbers match the month screen" means following those. `CategoryActuals` in `api/db/queries/overview.sql` sums per subcategory for a date range; for the year view add a sibling query grouped by month as well, with the same SUM expressions, rather than calling the month endpoint 12 times. Mount it in the `overview` package (for example `GET /api/v1/budget/years/{yyyy}`) next to the month route.
 
 ## Out of scope
 

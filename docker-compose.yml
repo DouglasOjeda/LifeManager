@@ -17,6 +17,9 @@ services:
 
   db_test:
     image: postgres:17
+    # go test runs many packages at once, each test with its own schema and
+    # pool. On a many core machine that passes the default 100 connections.
+    command: ["postgres", "-c", "max_connections=500"]
     ports:
       - "5433:5432"
     environment:
