@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ErrorBanner } from "@/core/ui/ErrorBanner";
 import { Spinner } from "@/core/ui/Spinner";
 import { inputClass } from "@/core/ui/styles";
@@ -16,6 +16,8 @@ export interface CategoryPickerProps {
   selectedId?: string | null;
   onSelect: (option: CategoryOption) => void;
   autoFocusSearch?: boolean;
+  /** Scrolls to this parent's group once the list has loaded. */
+  scrollToParentId?: string;
 }
 
 /**
@@ -28,6 +30,7 @@ export function CategoryPicker({
   selectedId,
   onSelect,
   autoFocusSearch = false,
+  scrollToParentId,
 }: CategoryPickerProps) {
   const searchId = useId();
   const [query, setQuery] = useState("");
@@ -37,6 +40,17 @@ export function CategoryPicker({
     const active = (options.data ?? []).filter((o) => !o.archived);
     return groupByParent(filterCategoryOptions(active, query));
   }, [options.data, query]);
+
+  // Scroll once, when the groups first show; never again while typing.
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (scrolled.current || !scrollToParentId || groups.length === 0) return;
+    scrolled.current = true;
+    document
+      .getElementById(`${searchId}-${scrollToParentId}`)
+      ?.closest("section")
+      ?.scrollIntoView({ block: "start" });
+  }, [groups, scrollToParentId, searchId]);
 
   return (
     <div className="flex flex-col gap-3">

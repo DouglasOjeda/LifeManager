@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useParams } from "react-router";
 import { accountsQuery } from "@/core/accounts/api";
 import { errorMessage } from "@/core/api/errors";
 import { usePermissions } from "@/core/auth/usePermissions";
-import { categoryTreeQuery } from "@/core/categories/api";
+import { categoryTreeQuery, useCategoryTree } from "@/core/categories/api";
 import { useToast } from "@/core/ui/toastContext";
 import {
   entryHintsQuery,
@@ -31,6 +31,7 @@ export function BudgetLayout() {
   const [sheet, setSheet] = useState<QuickAddOptions | null>(null);
 
   usePrefetchQuickAdd(canWrite);
+  const routeDefaults = useRouteDefaults();
 
   const api = useMemo<QuickAddApi>(
     () => ({ open: (options = {}) => setSheet(options) }),
@@ -65,7 +66,7 @@ export function BudgetLayout() {
         <button
           type="button"
           aria-label="Add expense"
-          onClick={() => setSheet({})}
+          onClick={() => setSheet(routeDefaults)}
           className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex size-14 items-center justify-center rounded-full bg-teal-700 text-white shadow-lg hover:bg-teal-800 md:right-6 md:bottom-6"
         >
           <svg
@@ -86,12 +87,33 @@ export function BudgetLayout() {
         <QuickAddSheet
           transaction={sheet.transaction}
           initialCategory={sheet.category}
+          initialParentId={sheet.parentId}
           onClose={() => setSheet(null)}
           onSaved={onSaved}
         />
       )}
     </QuickAddContext>
   );
+}
+
+/**
+ * What the + button preselects, from the drill down screen it is on
+ * (module.tsx): a subcategory list preselects that subcategory, and a
+ * parent screen or a parent's list opens More… at that parent. A parent
+ * layout sees its children's params.
+ */
+function useRouteDefaults(): QuickAddOptions {
+  const { parentId, categoryId } = useParams();
+  const tree = useCategoryTree();
+  return useMemo(() => {
+    if (!parentId) return {};
+    const parent = tree.data?.find((p) => p.id === parentId);
+    // Archived subcategories are missing from this tree: nothing to pick.
+    const category = parent?.children.find((c) => c.id === categoryId);
+    return category
+      ? { category: { id: category.id, kind: category.kind }, parentId }
+      : { parentId };
+  }, [parentId, categoryId, tree.data]);
 }
 
 /**

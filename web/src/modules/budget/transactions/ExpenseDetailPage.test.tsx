@@ -129,7 +129,7 @@ describe("ExpenseDetailPage", () => {
     });
   });
 
-  it("deletes after a confirm and goes back to the list", async () => {
+  it("deletes after a confirm and goes to its subcategory's list", async () => {
     const api = stubBudgetApi({ transactions: [groceriesTx] });
     const { user, router } = await renderDetail();
 
@@ -138,11 +138,17 @@ describe("ExpenseDetailPage", () => {
     expect(api.writes).toHaveLength(0);
     await user.click(within(confirm).getByRole("button", { name: "Delete" }));
 
-    await waitFor(() => expect(currentPath(router)).toBe("/budget/expenses"));
+    await waitFor(() =>
+      expect(currentPath(router)).toBe(
+        "/budget/c/food/food-groceries?month=2026-12",
+      ),
+    );
     expect(api.writes.map((w) => w.key)).toEqual([
       "DELETE /budget/transactions/tx-1",
     ]);
-    expect(await screen.findByText("Nothing logged this month")).toBeTruthy();
+    expect(
+      await screen.findByText("Nothing logged here this month"),
+    ).toBeTruthy();
   });
 
   it("says when the entry does not exist", async () => {
@@ -154,35 +160,5 @@ describe("ExpenseDetailPage", () => {
     });
     renderApp("/budget/expenses/tx-gone");
     expect(await screen.findByText("Entry not found")).toBeTruthy();
-  });
-});
-
-describe("ExpenseListPage", () => {
-  it("lists this month's entries and links to their detail", async () => {
-    stubBudgetApi({ transactions: [groceriesTx] });
-    const { router } = renderApp("/budget/expenses");
-    const user = userEvent.setup();
-
-    const link = await screen.findByRole("link", { name: /HEB weekly shop/ });
-    expect(link.textContent).toContain("$45.12");
-    await user.click(link);
-    expect(currentPath(router)).toBe("/budget/expenses/tx-1");
-  });
-
-  it("updates after quick add", async () => {
-    stubBudgetApi();
-    renderApp("/budget/expenses");
-    const user = userEvent.setup();
-
-    await screen.findByText("Nothing logged this month");
-    await user.click(screen.getByRole("button", { name: "Add expense" }));
-    const sheet = await screen.findByRole("dialog");
-    await user.keyboard("5");
-    await user.click(
-      await within(sheet).findByRole("button", { name: "Coffee" }),
-    );
-    await user.click(within(sheet).getByRole("button", { name: "Save" }));
-
-    expect(await screen.findByRole("link", { name: /Coffee/ })).toBeTruthy();
   });
 });

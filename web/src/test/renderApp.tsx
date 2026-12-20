@@ -29,16 +29,31 @@ export type Handler = (
 ) => Response | Promise<Response>;
 
 /**
- * Stubs global fetch. Keys are "METHOD /path" without the /api/v1 prefix,
- * for example "GET /auth/me". Any other request fails the test.
+ * Answers a request no exact key matched, from its key, or returns
+ * undefined to leave it unexpected.
  */
-export function stubApi(handlers: Record<string, Handler>) {
+export type Fallback = (
+  key: string,
+  init: RequestInit | undefined,
+) => Response | Promise<Response> | undefined;
+
+/**
+ * Stubs global fetch. Keys are "METHOD /path" without the /api/v1 prefix,
+ * for example "GET /auth/me". A request with no handler goes to
+ * `fallback`; anything still unanswered fails the test.
+ */
+export function stubApi(
+  handlers: Record<string, Handler>,
+  fallback?: Fallback,
+) {
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     const url = typeof input === "string" ? input : input.toString();
     const key = `${init?.method ?? "GET"} ${url.replace(/^\/api\/v1/, "")}`;
     const handler = handlers[key];
-    if (!handler) throw new Error(`unexpected request: ${key}`);
-    return handler(init);
+    if (handler) return handler(init);
+    const response = await fallback?.(key, init);
+    if (!response) throw new Error(`unexpected request: ${key}`);
+    return response;
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;

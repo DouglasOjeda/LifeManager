@@ -47,7 +47,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 022 | [Yearly plan API](022-plan-api.md) | 020 | [x] |
 | 023 | [Plan editor UI](023-plan-ui.md) | 021, 022 | [x] |
 | 024 | [Month overview API](024-month-overview-api.md) | 022 | [x] |
-| 025 | [Month screen and drill down UI](025-month-ui.md) | 021, 024 | [ ] |
+| 025 | [Month screen and drill down UI](025-month-ui.md) | 021, 024 | [x] |
 | 026 | [Recurring expenses API](026-recurring-api.md) | 024 | [ ] |
 | 027 | [Recurring expenses UI](027-recurring-ui.md) | 025, 026 | [ ] |
 | 028 | [Year view](028-year-view.md) | 025 | [ ] |

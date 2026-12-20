@@ -5,6 +5,11 @@ import type {
   Transaction,
 } from "@/modules/budget/transactions/api";
 import { cashAccount, seededTree } from "./fixtures";
+import {
+  buildMonthOverview,
+  listTransactions,
+  type StubPlan,
+} from "./monthApi";
 import { jsonResponse, stubApi, testMe, type Handler } from "./renderApp";
 
 export const chaseAccount: Account = {
@@ -46,14 +51,18 @@ export const incomeHints: EntryHints = {
 type Body = Record<string, unknown>;
 
 /**
- * Stubs a logged in session (/auth/me) plus the accounts, categories and transactions
- * endpoints quick add and the expense screens use. Transactions are kept in
- * memory and signed like the server does; every write is recorded.
+ * Stubs a logged in session (/auth/me) plus the accounts, categories,
+ * transactions and month endpoints the budget screens use. Transactions
+ * are kept in memory and signed like the server does; every write is
+ * recorded. Lists take any filter, `pageSize` entries a page. Months are
+ * built from the entries and `plan`, which also answers the plan years.
  */
 export function stubBudgetApi(
   options: {
     me?: Me;
     transactions?: Transaction[];
+    plan?: StubPlan;
+    pageSize?: number;
     extra?: Record<string, Handler>;
   } = {},
 ) {
@@ -163,19 +172,15 @@ export function stubBudgetApi(
     "GET /auth/me": () => jsonResponse(200, options.me ?? testMe),
     "GET /accounts": () => jsonResponse(200, { items: accounts }),
     "GET /categories": () => jsonResponse(200, { items: tree }),
+    // Nothing is archived in these tests: the same tree.
+    "GET /categories?include_archived=true": () =>
+      jsonResponse(200, { items: tree }),
     "GET /budget/transactions/entry-hints?kind=expense": () =>
       jsonResponse(200, expenseHints),
     "GET /budget/transactions/entry-hints?kind=income": () =>
       jsonResponse(200, incomeHints),
-    "GET /budget/transactions?month=2026-12": () =>
-      jsonResponse(200, {
-        items: [...transactions].sort((a, b) =>
-          b.occurred_on.localeCompare(a.occurred_on),
-        ),
-        next_cursor: null,
-        total_display_cents: 0,
-        total_discount_cents: 0,
-      }),
+    "GET /budget/plans/years": () =>
+      jsonResponse(200, { items: options.plan?.years ?? [] }),
     "POST /budget/transactions": (init) => {
       const b = parse(init) ?? {};
       writes.push({ key: "POST /budget/transactions", body: b });
@@ -188,7 +193,28 @@ export function stubBudgetApi(
     ...options.extra,
   };
 
-  const fetchMock = stubApi(handlers);
+  const fetchMock = stubApi(handlers, (key) => {
+    const list = /^GET \/budget\/transactions\?(.*)$/.exec(key);
+    if (list) {
+      return jsonResponse(
+        200,
+        listTransactions(
+          list[1] ?? "",
+          tree,
+          transactions,
+          options.pageSize ?? 50,
+        ),
+      );
+    }
+    const month = /^GET \/budget\/months\/(\d{4}-\d{2})$/.exec(key);
+    if (month) {
+      return jsonResponse(
+        200,
+        buildMonthOverview(month[1] ?? "", tree, transactions, options.plan),
+      );
+    }
+    return undefined;
+  });
 
   return {
     fetchMock,

@@ -59,3 +59,50 @@ export function formatShortDate(iso: string): string {
   const date = parseISODate(iso);
   return date ? shortDate.format(date) : iso;
 }
+
+/** "2026-12" as its year and month (1 to 12), or null if it is not a month. */
+export function parseMonth(
+  month: string,
+): { year: number; month: number } | null {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
+  if (!m) return null;
+  return { year: Number(m[1]), month: Number(m[2]) };
+}
+
+/** "2026-12" moved by n months: addMonths("2026-12", 1) is "2027-01". */
+export function addMonths(month: string, n: number): string {
+  const parsed = parseMonth(month);
+  if (!parsed) return month;
+  const d = new Date(parsed.year, parsed.month - 1 + n, 1);
+  return localISODate(d).slice(0, 7);
+}
+
+const monthYear = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+});
+
+/** "2026-12" -> "December 2026". Anything else is returned as is. */
+export function formatMonth(month: string): string {
+  const parsed = parseMonth(month);
+  return parsed
+    ? monthYear.format(new Date(parsed.year, parsed.month - 1, 1))
+    : month;
+}
+
+const dayHeading = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+/**
+ * The heading of a day in an expense list: "Today", "Yesterday", or
+ * "Thu, Dec 3" for any other day, on the phone's calendar.
+ */
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  if (iso === todayISO(now)) return "Today";
+  if (iso === yesterdayISO(now)) return "Yesterday";
+  const date = parseISODate(iso);
+  return date ? dayHeading.format(date) : iso;
+}

@@ -8,6 +8,7 @@ import {
   stubSession,
   testMe,
 } from "@/test/renderApp";
+import { currentMonth, formatMonth } from "@/lib/dates";
 
 type LoginHandler = (
   init: RequestInit | undefined,
@@ -81,7 +82,7 @@ describe("LoginPage", () => {
 
     await fillAndSubmit(" douglas@example.com ", "correct horse battery");
 
-    await screen.findByText("Welcome");
+    await screen.findByText(formatMonth(currentMonth()));
     const [, init] = loginCalls(fetchMock)[0] ?? [];
     expect(init?.method).toBe("POST");
     expect(JSON.parse(String(init?.body))).toEqual({
@@ -140,6 +141,6 @@ describe("LoginPage", () => {
     expect(button.hasAttribute("disabled")).toBe(true);
 
     act(() => answer(jsonResponse(200, testMe)));
-    await screen.findByText("Welcome");
+    await screen.findByText(formatMonth(currentMonth()));
   });
 });

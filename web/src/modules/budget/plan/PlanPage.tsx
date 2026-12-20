@@ -9,6 +9,7 @@ import { EmptyState } from "@/core/ui/EmptyState";
 import { ErrorBanner } from "@/core/ui/ErrorBanner";
 import { Spinner } from "@/core/ui/Spinner";
 import { currentMonth } from "@/lib/dates";
+import { formatDollars } from "@/lib/money";
 import {
   planKeys,
   useCopyPlan,
@@ -23,7 +24,6 @@ import {
   type PlanRowProps,
 } from "./components/PlanRows";
 import {
-  formatPlanAmount,
   liveTotals,
   monthsOverIncome,
   overIncomeText,
@@ -232,7 +232,7 @@ function PlanEditor({ plan, planYears }: { plan: Plan; planYears: number[] }) {
       >
         <SectionHeader
           name="Yearly items"
-          total={`${formatPlanAmount(totals.yearlyItems)}/yr`}
+          total={`${formatDollars(totals.yearlyItems)}/yr`}
         />
         {yearlyItems.length === 0 ? (
           <p className="px-4 py-3 text-sm text-slate-500">
@@ -286,9 +286,14 @@ function TotalsCard({ totals }: { totals: LiveTotals }) {
           {perMonthText(totals.incomeMonthly)}
         </span>
       </p>
+      {totals.yearlyIncome > 0 && (
+        <p className="text-sm text-slate-500 tabular-nums">
+          Plus yearly income {formatDollars(totals.yearlyIncome)}/yr
+        </p>
+      )}
       {totals.yearlyItems > 0 && (
         <p className="text-sm text-slate-500 tabular-nums">
-          Plus yearly items {formatPlanAmount(totals.yearlyItems)}/yr
+          Plus yearly items {formatDollars(totals.yearlyItems)}/yr
         </p>
       )}
       {over > 0 && (

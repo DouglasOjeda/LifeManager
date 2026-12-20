@@ -37,12 +37,14 @@ export interface PlanParent {
 
 /**
  * Monthly sums count only monthly subcategories. yearly_items_cents is
- * the yearly expense subcategories; yearly income ones are in no total.
+ * the yearly expense subcategories and yearly_income_cents the yearly
+ * income ones; the plan warning adds a twelfth of each to its side.
  */
 export interface PlanTotals {
   expense_monthly_cents: number[];
   income_monthly_cents: number[];
   yearly_items_cents: number;
+  yearly_income_cents: number;
 }
 
 export interface Plan {

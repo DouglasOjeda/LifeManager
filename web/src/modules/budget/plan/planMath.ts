@@ -1,7 +1,7 @@
 // The plan screen's math: what a row shows, live totals while typing, and
 // the cached plan after a save. All amounts are integer cents.
 
-import { formatCents } from "@/lib/money";
+import { formatDollars } from "@/lib/money";
 import type { Plan, PlanBody, PlanCategory } from "./api";
 
 export const monthNames = [
@@ -59,24 +59,18 @@ export function monthlyAverage(months: readonly number[]): number {
   return Math.round(sum(months) / months.length);
 }
 
-/** "$420" for whole dollars, "$420.50" otherwise. */
-export function formatPlanAmount(cents: number): string {
-  const text = formatCents(cents);
-  return cents % 100 === 0 ? text.replace(/\.00$/, "") : text;
-}
-
 /** What a collapsed monthly row shows: one amount, or "Varies · avg $420". */
 export function collapsedText(months: readonly number[]): string {
   return sameEveryMonth(months)
-    ? formatPlanAmount(months[0] ?? 0)
-    : `Varies · avg ${formatPlanAmount(monthlyAverage(months))}`;
+    ? formatDollars(months[0] ?? 0)
+    : `Varies · avg ${formatDollars(monthlyAverage(months))}`;
 }
 
 /** "$500/mo", or "avg $500/mo" when the months differ. */
 export function perMonthText(months: readonly number[]): string {
   return sameEveryMonth(months)
-    ? `${formatPlanAmount(months[0] ?? 0)}/mo`
-    : `avg ${formatPlanAmount(monthlyAverage(months))}/mo`;
+    ? `${formatDollars(months[0] ?? 0)}/mo`
+    : `avg ${formatDollars(monthlyAverage(months))}/mo`;
 }
 
 /** A monthly subcategory's 12 amounts with its draft, if any, applied. */
@@ -96,8 +90,10 @@ export interface LiveTotals {
   expenseMonthly: number[];
   /** Monthly income subcategories, per month. */
   incomeMonthly: number[];
-  /** Yearly expense subcategories. Yearly income ones count nowhere. */
+  /** Yearly expense subcategories. */
   yearlyItems: number;
+  /** Yearly income subcategories. */
+  yearlyIncome: number;
   /** Each parent's monthly subcategories, per month, by parent id. */
   parents: Record<string, number[]>;
 }
@@ -119,6 +115,7 @@ export function liveTotals(plan: Plan, drafts: Drafts = {}): LiveTotals {
     expenseMonthly: zeros(),
     incomeMonthly: zeros(),
     yearlyItems: 0,
+    yearlyIncome: 0,
     parents: {},
   };
   for (const parent of plan.parents) {
@@ -128,6 +125,8 @@ export function liveTotals(plan: Plan, drafts: Drafts = {}): LiveTotals {
       if (category.plan_period === "yearly") {
         if (parent.kind === "expense") {
           totals.yearlyItems += liveYearly(category, draft);
+        } else {
+          totals.yearlyIncome += liveYearly(category, draft);
         }
         continue;
       }
@@ -144,13 +143,16 @@ export function liveTotals(plan: Plan, drafts: Drafts = {}): LiveTotals {
 
 /**
  * How many months plan to spend more than the planned income. Spending
- * counts a twelfth of the yearly items (rounded down), the same test as
- * the month screen's warning (024).
+ * counts a twelfth of the yearly items and income a twelfth of the yearly
+ * income, each rounded down: the same test as the month screen's warning
+ * (024, 025).
  */
 export function monthsOverIncome(totals: LiveTotals): number {
-  const yearlyShare = Math.floor(totals.yearlyItems / 12);
+  const yearlySpend = Math.floor(totals.yearlyItems / 12);
+  const yearlyIncome = Math.floor(totals.yearlyIncome / 12);
   return totals.expenseMonthly.filter(
-    (spend, i) => spend + yearlyShare > (totals.incomeMonthly[i] ?? 0),
+    (spend, i) =>
+      spend + yearlySpend > (totals.incomeMonthly[i] ?? 0) + yearlyIncome,
   ).length;
 }
 
@@ -214,6 +216,7 @@ export function withCategory(plan: Plan, category: PlanCategory): Plan {
       expense_monthly_cents: totals.expenseMonthly,
       income_monthly_cents: totals.incomeMonthly,
       yearly_items_cents: totals.yearlyItems,
+      yearly_income_cents: totals.yearlyIncome,
     },
     parents: next.parents.map((parent) => ({
       ...parent,

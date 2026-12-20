@@ -27,6 +27,7 @@ const plan: Plan = {
     expense_monthly_cents: every(5000),
     income_monthly_cents: every(0),
     yearly_items_cents: 0,
+    yearly_income_cents: 0,
   },
   parents: [
     {

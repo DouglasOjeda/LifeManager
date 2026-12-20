@@ -13,6 +13,16 @@ export function formatCents(cents: number): string {
   return usd.format(cents / 100);
 }
 
+/**
+ * Like formatCents, without the cents when they are zero: 300000 ->
+ * "$3,000", 300050 -> "$3,000.50". For plans and totals, where most
+ * amounts are whole dollars.
+ */
+export function formatDollars(cents: number): string {
+  const text = formatCents(cents);
+  return cents % 100 === 0 ? text.replace(/\.00$/, "") : text;
+}
+
 // Whole dollars (plain digits or correctly grouped with commas), then an
 // optional fraction of at most two digits.
 const amountPattern = /^(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d{0,2}))?$/;

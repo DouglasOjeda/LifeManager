@@ -77,6 +77,7 @@ export function stubPlanApi(
     const expense = zeros();
     const income = zeros();
     let yearlyItems = 0;
+    let yearlyIncome = 0;
     const parents: PlanParent[] = tree.map((p) => {
       const monthly = zeros();
       const categories = p.children
@@ -85,6 +86,7 @@ export function stubPlanApi(
       for (const c of categories) {
         if (c.yearly_cents !== null) {
           if (p.kind === "expense") yearlyItems += c.yearly_cents;
+          else yearlyIncome += c.yearly_cents;
           continue;
         }
         c.months.forEach((m, i) => {
@@ -110,6 +112,7 @@ export function stubPlanApi(
         expense_monthly_cents: expense,
         income_monthly_cents: income,
         yearly_items_cents: yearlyItems,
+        yearly_income_cents: yearlyIncome,
       },
       parents,
     };
