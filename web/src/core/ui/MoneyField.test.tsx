@@ -114,4 +114,10 @@ describe("MoneyField", () => {
     render(<Harness error="Enter an amount" />);
     expect(screen.getByText("Enter an amount")).toBeTruthy();
   });
+
+  it("can hide its label and still be named by it", () => {
+    render(<Harness hideLabel />);
+    expect(input()).toBeTruthy();
+    expect(screen.getByText("Amount").className).toContain("sr-only");
+  });
 });
