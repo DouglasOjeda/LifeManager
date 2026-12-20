@@ -128,6 +128,10 @@ export function useSetPlanAmount(year: number) {
 
   return useMutation({
     mutationKey: setMutationKey,
+    // One save at a time: two saves of a row could otherwise reach the
+    // server out of order and the older one would win. Each one's cache
+    // update still shows at once; only the requests wait their turn.
+    scope: { id: `plan-${year}` },
     mutationFn: ({ categoryId, body }: SetPlanAmountInput) =>
       apiFetch<PlanCategory>(
         `${basePath}/${year}/categories/${encodeURIComponent(categoryId)}`,

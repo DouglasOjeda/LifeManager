@@ -110,6 +110,43 @@ describe("useSetPlanAmount", () => {
     expect(cached()?.totals.expense_monthly_cents).toEqual(every(5000));
   });
 
+  it("sends saves one after another, so the last one typed wins", async () => {
+    const first = deferred();
+    const second = deferred();
+    const responses = [first, second];
+    const fetchMock = stubApi({
+      [putKey]: () => responses.shift()?.promise ?? Promise.reject(),
+    });
+    const { result, cached } = setup();
+
+    act(() => {
+      result.current.mutate({
+        categoryId: "food-coffee",
+        body: { every_month: 6000 },
+      });
+      result.current.mutate({
+        categoryId: "food-coffee",
+        body: { every_month: 7000 },
+      });
+    });
+
+    // Both show at once, but only the first request has gone out.
+    await waitFor(() =>
+      expect(cached()?.parents[0]?.categories[0]?.months).toEqual(every(7000)),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    first.resolve(jsonResponse(200, { ...coffee, months: every(6000) }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+      every_month: 7000,
+    });
+
+    second.resolve(jsonResponse(200, { ...coffee, months: every(7000) }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(cached()?.parents[0]?.categories[0]?.months).toEqual(every(7000));
+  });
+
   it("sends the body to the year and subcategory", async () => {
     const fetchMock = stubApi({
       [putKey]: () => jsonResponse(200, { ...coffee, months: every(0) }),
