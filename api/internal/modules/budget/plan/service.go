@@ -246,27 +246,33 @@ type SetParams struct {
 // rows and Yearly one; all zeros writes none. The body must match the
 // subcategory's plan_period. Archived subcategories can still be set, so
 // an old amount can be cleared.
+//
+// The category row is locked for the whole transaction. Without the lock,
+// two saves at once would both delete, then both insert, and the second
+// would hit the unique index. With it they run one after the other, the
+// last one wins, and each checks the body against the current period.
 func (s *Service) Set(ctx context.Context, householdID uuid.UUID, year int16, categoryID uuid.UUID, p SetParams) (Category, error) {
-	c, err := s.q.GetCategory(ctx, store.GetCategoryParams{ID: categoryID, HouseholdID: householdID})
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return Category{}, errCategoryNotFound
-	case err != nil:
-		return Category{}, fmt.Errorf("loading category: %w", err)
-	case !c.ParentID.Valid:
-		return Category{}, httpx.ValidationError{
-			Message: "parent categories are not planned directly; plan their subcategories",
-			Fields:  map[string]string{"category_id": "must be a subcategory, not a parent category"},
-		}
-	}
-
-	a, err := checkSet(c.PlanPeriod, p)
-	if err != nil {
-		return Category{}, err
-	}
-
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	var c store.Category
+	var a amounts
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		var err error
+		c, err = q.GetCategoryForUpdate(ctx, store.GetCategoryForUpdateParams{ID: categoryID, HouseholdID: householdID})
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return errCategoryNotFound
+		case err != nil:
+			return fmt.Errorf("loading category: %w", err)
+		case !c.ParentID.Valid:
+			return httpx.ValidationError{
+				Message: "parent categories are not planned directly; plan their subcategories",
+				Fields:  map[string]string{"category_id": "must be a subcategory, not a parent category"},
+			}
+		}
+		if a, err = checkSet(c.PlanPeriod, p); err != nil {
+			return err
+		}
+
 		if err := q.DeletePlanAmountsForCategory(ctx, store.DeletePlanAmountsForCategoryParams{
 			HouseholdID: householdID,
 			Year:        year,

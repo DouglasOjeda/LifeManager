@@ -173,6 +173,39 @@ func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (Categ
 	return i, err
 }
 
+const getCategoryForUpdate = `-- name: GetCategoryForUpdate :one
+SELECT id, household_id, parent_id, slug, name, kind, plan_period, sort_order, archived_at, created_at, updated_at FROM categories
+WHERE id = $1 AND household_id = $2
+FOR UPDATE
+`
+
+type GetCategoryForUpdateParams struct {
+	ID          uuid.UUID `json:"id"`
+	HouseholdID uuid.UUID `json:"household_id"`
+}
+
+// GetCategory that also locks the row until the transaction ends, so writes
+// that depend on the category (a plan PUT) run one at a time and see its
+// current plan_period.
+func (q *Queries) GetCategoryForUpdate(ctx context.Context, arg GetCategoryForUpdateParams) (Category, error) {
+	row := q.db.QueryRow(ctx, getCategoryForUpdate, arg.ID, arg.HouseholdID)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.ParentID,
+		&i.Slug,
+		&i.Name,
+		&i.Kind,
+		&i.PlanPeriod,
+		&i.SortOrder,
+		&i.ArchivedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listCategories = `-- name: ListCategories :many
 
 SELECT id, household_id, parent_id, slug, name, kind, plan_period, sort_order, archived_at, created_at, updated_at FROM categories

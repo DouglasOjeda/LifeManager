@@ -13,6 +13,14 @@ ORDER BY parent_id NULLS FIRST, sort_order, lower(name), id;
 SELECT * FROM categories
 WHERE id = sqlc.arg(id) AND household_id = sqlc.arg(household_id);
 
+-- name: GetCategoryForUpdate :one
+-- GetCategory that also locks the row until the transaction ends, so writes
+-- that depend on the category (a plan PUT) run one at a time and see its
+-- current plan_period.
+SELECT * FROM categories
+WHERE id = sqlc.arg(id) AND household_id = sqlc.arg(household_id)
+FOR UPDATE;
+
 -- name: CountParentCategories :one
 SELECT count(*) FROM categories
 WHERE household_id = sqlc.arg(household_id) AND parent_id IS NULL;

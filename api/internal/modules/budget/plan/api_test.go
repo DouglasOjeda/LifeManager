@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -514,5 +515,76 @@ func TestRoles(t *testing.T) {
 		{http.MethodPost, "/budget/plans/2027/copy-from/2026"},
 	} {
 		wantError(t, send(t, srv, nil, tc.method, tc.path, ""), http.StatusUnauthorized, "unauthenticated")
+	}
+}
+
+// TestConcurrentSets is tabbing quickly through month fields: many saves of
+// one subcategory at once. Every one must succeed, and the year must end
+// with exactly one save's rows, not a mix.
+func TestConcurrentSets(t *testing.T) {
+	t.Parallel()
+	srv := testutil.NewTestServer(t)
+	f := newFixture(t, srv, store.HouseholdRoleOwner)
+	groceries := f.cat(t, "food", "Groceries")
+	carInsurance := f.cat(t, "transportation", "Car Insurance")
+
+	const n = 20
+	for _, tc := range []struct {
+		name  string
+		cat   uuid.UUID
+		body  func(i int) string
+		rows  int
+		check func(c plan.Category) bool
+	}{
+		{"every_month", groceries, func(i int) string { return fmt.Sprintf(`{"every_month":%d}`, (i+1)*100) }, 12,
+			func(c plan.Category) bool { return c.SameEveryMonth && c.Months[0] > 0 }},
+		{"yearly", carInsurance, func(i int) string { return fmt.Sprintf(`{"yearly":%d}`, (i+1)*100) }, 1,
+			func(c plan.Category) bool { return c.YearlyCents != nil && *c.YearlyCents > 0 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			statuses := make([]int, n)
+			errs := make([]error, n)
+			var wg sync.WaitGroup
+			start := make(chan struct{})
+			for i := range n {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					req, err := http.NewRequestWithContext(t.Context(), http.MethodPut,
+						srv.URL+"/api/v1"+setPath(2027, tc.cat), strings.NewReader(tc.body(i)))
+					if err != nil {
+						errs[i] = err
+						return
+					}
+					req.Header.Set("Origin", testutil.AppOrigin)
+					req.Header.Set("Content-Type", "application/json")
+					req.AddCookie(f.cookie)
+					<-start
+					resp, err := srv.Client().Do(req)
+					if err != nil {
+						errs[i] = err
+						return
+					}
+					_ = resp.Body.Close()
+					statuses[i] = resp.StatusCode
+				}()
+			}
+			close(start)
+			wg.Wait()
+
+			for i := range n {
+				if errs[i] != nil {
+					t.Errorf("save %d: %v", i, errs[i])
+				} else if statuses[i] != http.StatusOK {
+					t.Errorf("save %d: status %d, want 200", i, statuses[i])
+				}
+			}
+			if total, _ := f.rows(t, 2027, tc.cat); total != tc.rows {
+				t.Errorf("rows = %d, want %d", total, tc.rows)
+			}
+			if c := find(t, f.get(t, 2027), tc.cat); !tc.check(c) {
+				t.Errorf("plan = %+v, want one save's amounts", c)
+			}
+		})
 	}
 }
