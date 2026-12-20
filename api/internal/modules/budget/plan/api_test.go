@@ -224,7 +224,8 @@ func TestGetTotals(t *testing.T) {
 	f.put(t, 2027, carInsurance, `{"yearly":120000}`)
 	f.put(t, 2027, paycheck, `{"every_month":420000}`)
 	f.put(t, 2027, gifts, `{"months":[0,0,0,0,0,0,0,0,0,0,0,50000]}`)
-	// A yearly income item shows on its subcategory but in no total.
+	// A yearly income item shows on its subcategory and in yearly_income
+	// only, never in the monthly income.
 	f.setPeriod(t, other, store.PlanPeriodYearly)
 	f.put(t, 2027, other, `{"yearly":300000}`)
 	// Another year must not leak in.
@@ -294,6 +295,9 @@ func TestGetTotals(t *testing.T) {
 	if p.Totals.YearlyItemsCents != 120000 {
 		t.Errorf("yearly items = %d, want 120000", p.Totals.YearlyItemsCents)
 	}
+	if p.Totals.YearlyIncomeCents != 300000 {
+		t.Errorf("yearly income = %d, want 300000", p.Totals.YearlyIncomeCents)
+	}
 	// Parents add up to the totals.
 	var sum [12]int64
 	for _, par := range p.Parents {
@@ -316,7 +320,7 @@ func TestGetTotals(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.Body), &raw); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(slices.Sorted(maps.Keys(raw.Totals)), ","); got != "expense_monthly_cents,income_monthly_cents,yearly_items_cents" {
+	if got := strings.Join(slices.Sorted(maps.Keys(raw.Totals)), ","); got != "expense_monthly_cents,income_monthly_cents,yearly_income_cents,yearly_items_cents" {
 		t.Errorf("totals keys = %s", got)
 	}
 	if got := strings.Join(slices.Sorted(maps.Keys(raw.Parents[0])), ","); got != "categories,id,kind,monthly_cents,name,slug" {

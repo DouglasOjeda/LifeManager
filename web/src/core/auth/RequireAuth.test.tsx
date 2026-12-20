@@ -13,6 +13,7 @@ import {
   unauthenticated,
 } from "@/test/renderApp";
 import { authKeys } from "./api";
+import { currentMonth, formatMonth } from "@/lib/dates";
 
 describe("RequireAuth", () => {
   it("sends a logged out visitor to /login?next=, then back after login", async () => {
@@ -27,7 +28,7 @@ describe("RequireAuth", () => {
     await user.type(screen.getByLabelText("Password"), "correct horse battery");
     await user.click(screen.getByRole("button", { name: "Log in" }));
 
-    await screen.findByText("Budget coming soon", { exact: false });
+    await screen.findByText(formatMonth(currentMonth()));
     expect(currentPath(router)).toBe("/budget");
   });
 
@@ -58,7 +59,7 @@ describe("RequireAuth", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
 
     act(() => answer(jsonResponse(200, testMe)));
-    await screen.findByText("Budget coming soon", { exact: false });
+    await screen.findByText(formatMonth(currentMonth()));
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
   });
 
@@ -77,7 +78,7 @@ describe("RequireAuth", () => {
     up = true;
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    await screen.findByText("Welcome");
+    await screen.findByText(formatMonth(currentMonth()));
   });
 
   it("clears cached data and goes to /login when another request gets a 401", async () => {
@@ -92,7 +93,7 @@ describe("RequireAuth", () => {
       },
     });
     const { router, queryClient } = renderApp("/budget");
-    await screen.findByText("Budget coming soon", { exact: false });
+    await screen.findByText(formatMonth(currentMonth()));
     queryClient.setQueryData(["accounts"], [{ id: "a1" }]);
     session.loggedIn = false;
 
@@ -122,12 +123,12 @@ describe("RequireAuth", () => {
 });
 
 describe("GuestOnly", () => {
-  it("sends a logged in user from /login to /", async () => {
+  it("sends a logged in user from /login to home (the budget)", async () => {
     stubLoggedIn();
     const { router } = renderApp("/login");
 
-    await screen.findByText("Welcome");
-    expect(currentPath(router)).toBe("/");
+    await screen.findByText(formatMonth(currentMonth()));
+    expect(currentPath(router)).toBe("/budget");
   });
 
   it("sends a logged in user from /login to next", async () => {

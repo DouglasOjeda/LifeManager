@@ -1,6 +1,7 @@
 package overview_test
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"testing"
@@ -234,17 +235,61 @@ func TestPlanWarning(t *testing.T) {
 		t.Errorf("spending %+v result %+v, want the yearly item left out", m.Spending, m.Result)
 	}
 
-	// A yearly income subcategory counts in no total, as in the plan API.
+	// Yearly income is not in income, but its twelfth (rounded down) goes
+	// on the income side of the warning: 12 / 12 = 1 cent cancels the one
+	// cent over.
 	bonus := f.cat(t, "income", "Other Income")
 	f.patch(t, "/categories/"+bonus.String(), `{"plan_period":"yearly"}`)
-	f.plan(t, 2026, bonus, `{"yearly":500000}`)
+	f.plan(t, 2026, bonus, `{"yearly":23}`)
 	f.insert(t, bonus, "2026-06-01", 500000, 0)
 	m = f.month(t, "2026-06")
-	if m.Income != (overview.Amounts{PlannedCents: 100000}) || m.PlanWarning == nil {
-		t.Errorf("income %+v warning %+v, want yearly income left out", m.Income, m.PlanWarning)
+	if m.Income != (overview.Amounts{ActualCents: 0, PlannedCents: 100000}) {
+		t.Errorf("income = %+v, want yearly income left out", m.Income)
+	}
+	if m.PlanWarning != nil {
+		t.Errorf("yearly income 23 (twelfth 1) plan_warning = %+v, want none", *m.PlanWarning)
 	}
 	if _, ok := findYearly(m, bonus); ok {
 		t.Errorf("yearly income is listed as a yearly item")
+	}
+	// 11 / 12 rounds down to 0: the one cent over is back.
+	f.plan(t, 2026, bonus, `{"yearly":11}`)
+	if m = f.month(t, "2026-06"); m.PlanWarning == nil || m.PlanWarning.SpendingOverIncomeCents != 1 {
+		t.Errorf("yearly income 11 (twelfth 0) plan_warning = %+v, want 1", m.PlanWarning)
+	}
+}
+
+// Douglas's plan: FSA and 401k planned yearly as both income (gross pay)
+// and expenses. They must cancel instead of tipping the plan into a
+// warning.
+func TestPlanWarningYearlyInAndOut(t *testing.T) {
+	t.Parallel()
+	srv := newServer(t)
+	f := newFixture(t, srv, store.HouseholdRoleOwner)
+	f.plan(t, 2026, f.cat(t, "income", "Paycheck"), `{"every_month":588833}`)
+	f.plan(t, 2026, f.cat(t, "food", "Groceries"), `{"every_month":545000}`)
+	for _, c := range []struct {
+		parent, name string
+		yearly       int
+	}{
+		{"income", "FSA", 350000},
+		{"income", "401k", 370000},
+		{"health", "FSA", 350000},
+		{"savings", "401k", 370000},
+	} {
+		parent := f.queryID(t, `SELECT id FROM categories WHERE household_id = $1 AND slug = $2`, f.household, c.parent)
+		body := fmt.Sprintf(`{"name":%q,"parent_id":%q,"plan_period":"yearly"}`, c.name, parent)
+		if r := f.send(t, http.MethodPost, "/categories", body); r.Status != http.StatusCreated {
+			t.Fatalf("creating %s: %d %s", c.name, r.Status, r.Body)
+		}
+		f.plan(t, 2026, f.cat(t, c.parent, c.name), fmt.Sprintf(`{"yearly":%d}`, c.yearly))
+	}
+	m := f.month(t, "2026-03")
+	if m.PlanWarning != nil {
+		t.Errorf("plan_warning = %+v, want none: yearly in and out cancel", *m.PlanWarning)
+	}
+	if m.Spending.PlannedCents != 545000 || m.Income.PlannedCents != 588833 {
+		t.Errorf("spending %+v income %+v, want monthly subcategories only", m.Spending, m.Income)
 	}
 }
 

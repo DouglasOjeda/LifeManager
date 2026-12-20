@@ -10,7 +10,9 @@
 //   - spending and income count monthly subcategories only. Yearly expense
 //     subcategories (yearly items) are left out of spending, parent totals
 //     and the result, and reported in yearly_items. Yearly income
-//     subcategories count in no total, the same as the plan API.
+//     subcategories are left out of income and its plan, and are never
+//     listed in yearly_items; their yearly plan only counts in
+//     plan_warning.
 //   - planned comes from plan_amounts for the month's year and month. A row
 //     counts only when its shape matches the subcategory's current
 //     plan_period (month 1 to 12 for monthly, no month for yearly). Missing
@@ -22,7 +24,10 @@
 //     have an original price (yearly items included). A stat only: it never
 //     changes spending or the result.
 //   - plan_warning is set when spending planned plus a twelfth of the yearly
-//     items planned for the year (rounded down) is more than income planned.
+//     items planned for the year (rounded down) is more than income planned
+//     plus a twelfth of the yearly income planned for the year (rounded
+//     down). Archived yearly subcategories with a plan count on both sides.
+//     The same test as the plan screen (025).
 //   - over is actual more than planned, so a subcategory with no plan and
 //     any spending is over.
 //   - a parent or subcategory is empty when it has no plan (planned 0) and
@@ -259,12 +264,14 @@ func (s *Service) Month(ctx context.Context, householdID uuid.UUID, first time.T
 		}
 	}
 
-	var yearlyPlanned int64
+	var yearlyPlanned, yearlyIncomePlanned int64
 	for _, p := range parents {
 		if p.Kind == store.CategoryKindIncome {
 			for _, c := range children[p.ID] {
 				if c.PlanPeriod != store.PlanPeriodMonthly {
-					continue // yearly income counts in no total
+					// Yearly income only counts in plan_warning.
+					yearlyIncomePlanned += yearPlan[c.ID]
+					continue
 				}
 				out.Income.ActualCents += monthSums[c.ID].actual
 				out.Income.PlannedCents += monthPlan[c.ID]
@@ -326,8 +333,10 @@ func (s *Service) Month(ctx context.Context, householdID uuid.UUID, first time.T
 		out.Result = Result{Direction: DirectionOver, AmountCents: -diff}
 	}
 	// The same test as the plan screen's warning (planMath.ts
-	// monthsOverIncome): the twelfth is of the total, rounded down.
-	if over := out.Spending.PlannedCents + yearlyPlanned/12 - out.Income.PlannedCents; over > 0 {
+	// monthsOverIncome): each twelfth is of its total, rounded down.
+	spend := out.Spending.PlannedCents + yearlyPlanned/12
+	income := out.Income.PlannedCents + yearlyIncomePlanned/12
+	if over := spend - income; over > 0 {
 		out.PlanWarning = &PlanWarning{SpendingOverIncomeCents: over}
 	}
 	return out, nil

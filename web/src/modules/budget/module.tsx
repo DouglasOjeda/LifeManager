@@ -1,10 +1,15 @@
 import { Icon } from "@/app/icons";
 import type { ModuleDefinition } from "@/app/modules";
-import { BudgetHomePage } from "./BudgetHomePage";
 import { BudgetLayout } from "./BudgetLayout";
+import {
+  CategoryExpensesPage,
+  DiscountsPage,
+  ParentExpensesPage,
+} from "./overview/ExpenseListPage";
+import { MonthPage } from "./overview/MonthPage";
+import { ParentPage } from "./overview/ParentPage";
 import { PlanPage } from "./plan/PlanPage";
 import { ExpenseDetailPage } from "./transactions/ExpenseDetailPage";
-import { ExpenseListPage } from "./transactions/ExpenseListPage";
 
 export const budgetModule: ModuleDefinition = {
   id: "budget",
@@ -23,23 +28,28 @@ export const budgetModule: ModuleDefinition = {
       // Every budget screen gets the + button and the quick add sheet.
       element: <BudgetLayout />,
       children: [
+        // Drill down: month -> parent -> subcategory -> entry. Every screen
+        // takes ?month=YYYY-MM (default this month).
+        { index: true, element: <MonthPage /> },
         {
-          index: true,
-          element: <BudgetHomePage />,
-          handle: { title: "Budget" },
+          // The param names matter: BudgetLayout reads them to preselect
+          // in quick add.
+          path: "c/:parentId",
+          children: [
+            { index: true, element: <ParentPage /> },
+            { path: "all", element: <ParentExpensesPage /> },
+            { path: ":categoryId", element: <CategoryExpensesPage /> },
+          ],
         },
         {
-          path: "expenses",
-          handle: { title: "Expenses" },
-          children: [
-            // Temporary list until 025's drill down replaces it.
-            { index: true, element: <ExpenseListPage /> },
-            {
-              path: ":id",
-              element: <ExpenseDetailPage />,
-              handle: { title: "Expense" },
-            },
-          ],
+          path: "discounts",
+          element: <DiscountsPage />,
+          handle: { title: "Discounts saved" },
+        },
+        {
+          path: "expenses/:id",
+          element: <ExpenseDetailPage />,
+          handle: { title: "Expense" },
         },
         {
           path: "plan",
@@ -52,9 +62,6 @@ export const budgetModule: ModuleDefinition = {
       ],
     },
   ],
-  nav: [
-    { label: "Overview", path: "/budget" },
-    { label: "Expenses", path: "/budget/expenses" },
-  ],
+  nav: [{ label: "Overview", path: "/budget" }],
   enabled: true,
 };

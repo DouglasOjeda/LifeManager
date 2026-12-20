@@ -1,11 +1,10 @@
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 import { AccountsSettingsPage } from "@/core/accounts/AccountsSettingsPage";
 import { LoginPage } from "@/core/auth/LoginPage";
 import { GuestOnly, RequireAuth } from "@/core/auth/RequireAuth";
 import { CategoriesSettingsPage } from "@/core/categories/CategoriesSettingsPage";
 import { Layout } from "./Layout";
 import { modules } from "./modules";
-import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import type { RouteHandle } from "./routeHandle";
@@ -26,7 +25,10 @@ export const routes: RouteObject[] = [
         path: "/",
         element: <Layout />,
         children: [
-          { index: true, element: <HomePage />, handle: title("Home") },
+          // Iteration 1 has one module, so home is the budget's month
+          // screen. Revisit when a second module arrives: home could become
+          // a summary of every module.
+          { index: true, element: <Navigate to="/budget" replace /> },
           // Every enabled module is mounted at its basePath, straight from the
           // registry. Disabled modules mount nothing.
           ...modules

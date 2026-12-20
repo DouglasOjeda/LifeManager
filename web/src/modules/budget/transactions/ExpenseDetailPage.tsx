@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { ApiError } from "@/core/api/client";
 import { usePermissions } from "@/core/auth/usePermissions";
 import { BackLink } from "@/core/ui/BackLink";
@@ -11,20 +11,42 @@ import { Spinner } from "@/core/ui/Spinner";
 import { useToast } from "@/core/ui/toastContext";
 import { formatLongDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
+import { budgetPaths } from "../overview/month";
 import { useDeleteTransaction, useTransaction, type Transaction } from "./api";
 import { useQuickAdd } from "./quickAddContext";
 
-// Until 025 builds drill down, the temporary list is where entries live.
-const listPath = "/budget/expenses";
+/**
+ * Where an entry lives in the drill down: its subcategory's list for its
+ * month. Income has no parent screen, so it goes to its month.
+ */
+function listPath(tx: Transaction): { to: string; label: string } {
+  const month = tx.occurred_on.slice(0, 7);
+  if (tx.kind === "income") {
+    return { to: budgetPaths.month(month), label: "Budget" };
+  }
+  return {
+    to: budgetPaths.category(tx.category.parent_id, tx.category.id, month),
+    label: tx.category.name,
+  };
+}
 
 /** One expense or income entry (DESIGN.md screen 4), with Edit and Delete. */
 export function ExpenseDetailPage() {
   const { id = "" } = useParams();
   const tx = useTransaction(id);
 
+  const location = useLocation();
+  const back = tx.data ? listPath(tx.data) : { to: "/budget", label: "Budget" };
+
   return (
     <div className="flex flex-col gap-4">
-      <BackLink to={listPath} label="Expenses" />
+      {/* Reached from a subcategory, a parent's list or discounts: go back
+          to whichever it was. */}
+      <BackLink
+        to={back.to}
+        label={location.key === "default" ? back.label : "Back"}
+        history
+      />
       {tx.isPending && <Spinner label="Loading" />}
       {tx.isError &&
         (tx.error instanceof ApiError && tx.error.status === 404 ? (
@@ -45,6 +67,7 @@ function Detail({ tx }: { tx: Transaction }) {
   const quickAdd = useQuickAdd();
   const remove = useDeleteTransaction();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<unknown>(null);
@@ -54,7 +77,12 @@ function Detail({ tx }: { tx: Transaction }) {
     remove.mutate(tx.id, {
       onSuccess: () => {
         toast.show({ message: `Deleted ${formatCents(tx.display_cents)}` });
-        void navigate(listPath, { replace: true });
+        // Back to the list it was opened from, or to its subcategory's.
+        if (location.key === "default") {
+          void navigate(listPath(tx).to, { replace: true });
+        } else {
+          void navigate(-1);
+        }
       },
       onError: (err) => {
         setConfirmDelete(false);

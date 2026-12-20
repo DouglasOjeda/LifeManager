@@ -1,6 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { renderApp, stubLoggedIn, testMe } from "@/test/renderApp";
+import { currentMonth, formatMonth } from "@/lib/dates";
+import { currentPath, renderApp, stubLoggedIn, testMe } from "@/test/renderApp";
 import { modules } from "./modules";
 
 /** Renders the app logged in and waits for the shell to show. */
@@ -58,9 +59,17 @@ describe("Layout", () => {
     }
   });
 
+  it("sends home to the budget, the only module so far", async () => {
+    const { router } = await renderAt("/");
+
+    await waitFor(() => expect(currentPath(router)).toBe("/budget"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Budget",
+    );
+  });
+
   it.each([
-    ["/", "Home", "Welcome"],
-    ["/budget", "Budget", "Budget coming soon"],
+    ["/budget", "Budget", formatMonth(currentMonth())],
     ["/settings", "Settings", "The cards and accounts you pay with"],
     ["/nope", "Not found", "Page not found"],
     ["/budget/nope", "Not found", "Page not found"],

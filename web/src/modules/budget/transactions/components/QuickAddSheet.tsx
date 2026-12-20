@@ -78,6 +78,8 @@ export interface QuickAddSheetProps {
   transaction?: Transaction;
   /** Preselects this subcategory, for example from a subcategory screen. */
   initialCategory?: { id: string; kind: CategoryKind };
+  /** The More… picker opens scrolled to this parent. */
+  initialParentId?: string;
   onClose: () => void;
   /**
    * Called after a save that changed something, with the saved entry and
@@ -94,6 +96,7 @@ export interface QuickAddSheetProps {
 export function QuickAddSheet({
   transaction,
   initialCategory,
+  initialParentId,
   onClose,
   onSaved,
 }: QuickAddSheetProps) {
@@ -579,7 +582,9 @@ export function QuickAddSheet({
           <CategoryPicker
             kind={kind}
             selectedId={values.category_id}
-            autoFocusSearch
+            scrollToParentId={initialParentId}
+            // The keyboard would cover the parent it scrolled to.
+            autoFocusSearch={!initialParentId}
             onSelect={(option) => {
               selectCategory(option.id);
               setPickerOpen(false);

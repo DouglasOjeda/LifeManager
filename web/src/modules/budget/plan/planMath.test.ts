@@ -3,7 +3,6 @@ import type { Plan, PlanCategory, PlanParent } from "./api";
 import {
   applyBody,
   collapsedText,
-  formatPlanAmount,
   liveTotals,
   monthsOverIncome,
   overIncomeText,
@@ -55,7 +54,7 @@ function parent(
 }
 
 // Dec groceries are higher; car insurance is a yearly item; a yearly bonus
-// is income that counts in no total.
+// is yearly income.
 const december = [...every(35000).slice(0, 11), 50000];
 const plan: Plan = {
   year: 2027,
@@ -63,6 +62,7 @@ const plan: Plan = {
     expense_monthly_cents: every(0),
     income_monthly_cents: every(0),
     yearly_items_cents: 0,
+    yearly_income_cents: 0,
   },
   parents: [
     parent("income", "income", [
@@ -94,12 +94,7 @@ describe("collapsedText", () => {
   });
 });
 
-describe("perMonthText and formatPlanAmount", () => {
-  it("drops .00 for whole dollars only", () => {
-    expect(formatPlanAmount(300000)).toBe("$3,000");
-    expect(formatPlanAmount(300050)).toBe("$3,000.50");
-  });
-
+describe("perMonthText", () => {
   it("adds avg when the months differ", () => {
     expect(perMonthText(every(300000))).toBe("$3,000/mo");
     expect(perMonthText(december)).toBe("avg $362.50/mo");
@@ -117,8 +112,9 @@ describe("liveTotals", () => {
     expect(t.expenseMonthly[0]).toBe(55000);
     expect(t.expenseMonthly[11]).toBe(70000);
     expect(t.incomeMonthly).toEqual(every(420000));
-    // The bonus is yearly income: in no total.
+    // The bonus is yearly income: apart from the monthly income.
     expect(t.yearlyItems).toBe(120000);
+    expect(t.yearlyIncome).toBe(500000);
   });
 
   it("counts what is typed but not saved", () => {
@@ -133,15 +129,22 @@ describe("liveTotals", () => {
     // Text that does not parse counts as $0, like an empty field.
     expect(t.parents.transportation).toEqual(every(0));
     expect(t.yearlyItems).toBe(130000);
+    expect(t.yearlyIncome).toBe(1);
     expect(t.incomeMonthly).toEqual(every(420000));
   });
 });
 
 describe("monthsOverIncome", () => {
-  const totals = (spend: number[], income: number[], yearlyItems = 0) => ({
+  const totals = (
+    spend: number[],
+    income: number[],
+    yearlyItems = 0,
+    yearlyIncome = 0,
+  ) => ({
     expenseMonthly: spend,
     incomeMonthly: income,
     yearlyItems,
+    yearlyIncome,
     parents: {},
   });
 
@@ -160,6 +163,34 @@ describe("monthsOverIncome", () => {
     expect(monthsOverIncome(totals(every(90000), every(100000), 120012))).toBe(
       12,
     );
+  });
+
+  it("adds a twelfth of the yearly income, rounded down, to income", () => {
+    // One cent over from the yearly items; 23 / 12 rounds down to 1 cent
+    // of income and cancels it, 11 / 12 rounds down to 0 and does not.
+    expect(
+      monthsOverIncome(totals(every(90000), every(100000), 120012, 23)),
+    ).toBe(0);
+    expect(
+      monthsOverIncome(totals(every(90000), every(100000), 120012, 11)),
+    ).toBe(12);
+    // Yearly income alone pulls a plan back under.
+    expect(
+      monthsOverIncome(totals(every(110000), every(100000), 0, 120000)),
+    ).toBe(0);
+  });
+
+  it("lets the same yearly amount in and out cancel (Douglas's FSA and 401k)", () => {
+    // $7,200 a year in as gross pay and out as Health and Savings: $600/mo
+    // on both sides, so $6,050 against $6,488.33 is $438.33 under.
+    const yearly = 350000 + 370000;
+    expect(
+      monthsOverIncome(totals(every(545000), every(588833), yearly, yearly)),
+    ).toBe(0);
+    // Without the income side it would warn in every month.
+    expect(
+      monthsOverIncome(totals(every(545000), every(588833), yearly, 0)),
+    ).toBe(12);
   });
 
   it("words the warning", () => {
@@ -193,6 +224,7 @@ describe("applyBody and withCategory", () => {
     expect(next.totals.expense_monthly_cents[0]).toBe(50000);
     expect(next.totals.income_monthly_cents[0]).toBe(420000);
     expect(next.totals.yearly_items_cents).toBe(120000);
+    expect(next.totals.yearly_income_cents).toBe(500000);
     // The original is not changed.
     expect(findIn(plan, "coffee").months).toEqual(every(5000));
   });

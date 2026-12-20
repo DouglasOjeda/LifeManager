@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
+import { formatDollars } from "@/lib/money";
 import type { PlanCategory } from "../api";
 import {
   collapsedText,
   draftHasInvalid,
   entryCents,
-  formatPlanAmount,
   monthNames,
   sameEveryMonth,
   toEntry,
@@ -145,7 +145,7 @@ export function YearlyRow(props: PlanRowProps) {
     return (
       <StaticRow
         {...props}
-        amount={`${formatPlanAmount(savedCents)}/yr`}
+        amount={`${formatDollars(savedCents)}/yr`}
         onClear={
           !readOnly && savedCents > 0
             ? () => row.save({ yearly: 0 }, undefined)
@@ -239,7 +239,7 @@ function StaticRow({
             <div key={name} className="flex justify-between gap-2">
               <dt className="text-slate-500">{name}</dt>
               <dd className="text-slate-800 tabular-nums">
-                {formatPlanAmount(months[i] ?? 0)}
+                {formatDollars(months[i] ?? 0)}
               </dd>
             </div>
           ))}

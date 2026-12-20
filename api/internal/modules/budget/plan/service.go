@@ -47,12 +47,15 @@ type Plan struct {
 }
 
 // Totals add up the plan. Monthly sums count only monthly subcategories.
-// YearlyItemsCents is the yearly expense subcategories, never spread into
-// months. Yearly income subcategories show in their own yearly_cents only.
+// YearlyItemsCents is the yearly expense subcategories and
+// YearlyIncomeCents the yearly income ones, neither spread into months.
+// The plan warning (here and on the month screen) adds a twelfth of each,
+// rounded down, to its side.
 type Totals struct {
 	ExpenseMonthlyCents [12]int64 `json:"expense_monthly_cents"`
 	IncomeMonthlyCents  [12]int64 `json:"income_monthly_cents"`
 	YearlyItemsCents    int64     `json:"yearly_items_cents"`
+	YearlyIncomeCents   int64     `json:"yearly_income_cents"`
 }
 
 // Parent is a fixed parent with its subcategories' plans. MonthlyCents
@@ -218,6 +221,8 @@ func (s *Service) Get(ctx context.Context, householdID uuid.UUID, year int16) (P
 		if pc.YearlyCents != nil {
 			if c.Kind == store.CategoryKindExpense {
 				p.Totals.YearlyItemsCents += *pc.YearlyCents
+			} else {
+				p.Totals.YearlyIncomeCents += *pc.YearlyCents
 			}
 			continue
 		}

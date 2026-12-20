@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCents, parseDollarsToCents } from "./money";
+import { formatCents, formatDollars, parseDollarsToCents } from "./money";
 
 describe("formatCents", () => {
   it.each([
@@ -15,6 +15,20 @@ describe("formatCents", () => {
     [-123456, "-$1,234.56"],
   ])("formats %i as %s", (cents, expected) => {
     expect(formatCents(cents)).toBe(expected);
+  });
+});
+
+describe("formatDollars", () => {
+  it("drops .00 for whole dollars only", () => {
+    expect(formatDollars(300000)).toBe("$3,000");
+    expect(formatDollars(300050)).toBe("$3,000.50");
+    expect(formatDollars(5)).toBe("$0.05");
+    expect(formatDollars(0)).toBe("$0");
+  });
+
+  it("keeps the minus sign", () => {
+    expect(formatDollars(-120000)).toBe("-$1,200");
+    expect(formatDollars(-120001)).toBe("-$1,200.01");
   });
 });
 

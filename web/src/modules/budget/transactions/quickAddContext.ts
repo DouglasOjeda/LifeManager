@@ -5,8 +5,10 @@ import type { Transaction } from "./api";
 export interface QuickAddOptions {
   /** Edit this entry instead of adding one. */
   transaction?: Transaction;
-  /** Preselect this subcategory (from a parent or subcategory screen). */
+  /** Preselect this subcategory (from a subcategory screen). */
   category?: { id: string; kind: CategoryKind };
+  /** Open the More… picker scrolled to this parent (from a parent screen). */
+  parentId?: string;
 }
 
 export interface QuickAddApi {
