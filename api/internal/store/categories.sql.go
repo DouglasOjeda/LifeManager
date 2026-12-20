@@ -255,6 +255,22 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 	return items, nil
 }
 
+const lockSubcategories = `-- name: LockSubcategories :exec
+SELECT id FROM categories
+WHERE household_id = $1 AND parent_id IS NOT NULL
+ORDER BY id
+FOR UPDATE
+`
+
+// Locks every subcategory of the household until the transaction ends. A
+// plan copy takes it first, so it waits for saves (GetCategoryForUpdate)
+// and other copies, and they wait for it. Rows lock in id order, so two
+// copies cannot deadlock.
+func (q *Queries) LockSubcategories(ctx context.Context, householdID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockSubcategories, householdID)
+	return err
+}
+
 const unarchiveSubcategory = `-- name: UnarchiveSubcategory :one
 UPDATE categories
 SET archived_at = NULL,

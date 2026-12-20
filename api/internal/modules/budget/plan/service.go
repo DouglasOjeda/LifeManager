@@ -385,6 +385,10 @@ func checkAmount(name string, cents int64, fields map[string]string) bool {
 // skipped. When year already has a plan it is a conflict, unless overwrite
 // is true: then year's rows are all removed first, in the same
 // transaction.
+//
+// It locks every subcategory of the household first, so saves (Set) and
+// other copies wait for it, and it waits for them, instead of both writing
+// the same rows and one hitting the unique index.
 func (s *Service) Copy(ctx context.Context, householdID uuid.UUID, year, fromYear int16, overwrite bool) (int64, error) {
 	if year == fromYear {
 		return 0, httpx.ValidationError{
@@ -395,6 +399,9 @@ func (s *Service) Copy(ctx context.Context, householdID uuid.UUID, year, fromYea
 	var copied int64
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		if err := q.LockSubcategories(ctx, householdID); err != nil {
+			return fmt.Errorf("locking subcategories: %w", err)
+		}
 		if overwrite {
 			if err := q.DeletePlanYear(ctx, store.DeletePlanYearParams{HouseholdID: householdID, Year: year}); err != nil {
 				return fmt.Errorf("deleting plan year: %w", err)
@@ -417,7 +424,8 @@ func (s *Service) Copy(ctx context.Context, householdID uuid.UUID, year, fromYea
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation {
-		// Another write filled the year between the check and the copy.
+		// Cannot happen while the lock is held; kept so a missed case is
+		// still a 409, not a 500.
 		return 0, errYearNotEmpty
 	}
 	if err != nil {

@@ -3,6 +3,7 @@ package plan_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"slices"
@@ -586,5 +587,81 @@ func TestConcurrentSets(t *testing.T) {
 				t.Errorf("plan = %+v, want one save's amounts", c)
 			}
 		})
+	}
+}
+
+// TestConcurrentSetAndCopy is saving a subcategory while "copy from last
+// year" overwrites the same year. Every request must succeed: the copy and
+// the saves take turns.
+func TestConcurrentSetAndCopy(t *testing.T) {
+	t.Parallel()
+	srv := testutil.NewTestServer(t)
+	f := newFixture(t, srv, store.HouseholdRoleOwner)
+	groceries := f.cat(t, "food", "Groceries")
+	coffee := f.cat(t, "food", "Coffee")
+	f.put(t, 2026, groceries, `{"every_month":35000}`)
+	f.put(t, 2026, coffee, `{"every_month":4000}`)
+
+	type req struct{ method, path, body string }
+	var reqs []req
+	for i := range 10 {
+		reqs = append(reqs,
+			req{http.MethodPost, "/budget/plans/2027/copy-from/2026?overwrite=true", ""},
+			req{http.MethodPut, setPath(2027, groceries), fmt.Sprintf(`{"every_month":%d}`, (i+1)*100)},
+			req{http.MethodPut, setPath(2027, coffee), fmt.Sprintf(`{"every_month":%d}`, (i+1)*10)},
+		)
+	}
+
+	statuses := make([]int, len(reqs))
+	errs := make([]error, len(reqs))
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i, rq := range reqs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var body io.Reader
+			if rq.body != "" {
+				body = strings.NewReader(rq.body)
+			}
+			r, err := http.NewRequestWithContext(t.Context(), rq.method, srv.URL+"/api/v1"+rq.path, body)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			r.Header.Set("Origin", testutil.AppOrigin)
+			if rq.body != "" {
+				r.Header.Set("Content-Type", "application/json")
+			}
+			r.AddCookie(f.cookie)
+			<-start
+			resp, err := srv.Client().Do(r)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			_ = resp.Body.Close()
+			statuses[i] = resp.StatusCode
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	for i, rq := range reqs {
+		if errs[i] != nil {
+			t.Errorf("%s %s: %v", rq.method, rq.path, errs[i])
+		} else if statuses[i] != http.StatusOK {
+			t.Errorf("%s %s: status %d, want 200", rq.method, rq.path, statuses[i])
+		}
+	}
+	// Whoever went last, each subcategory has one whole plan.
+	p := f.get(t, 2027)
+	for _, c := range []uuid.UUID{groceries, coffee} {
+		if total, _ := f.rows(t, 2027, c); total != 12 {
+			t.Errorf("%s rows = %d, want 12", c, total)
+		}
+		if got := find(t, p, c); !got.SameEveryMonth || got.Months[0] == 0 {
+			t.Errorf("%s plan = %+v, want one save's or the copy's amounts", c, got.Months)
+		}
 	}
 }
