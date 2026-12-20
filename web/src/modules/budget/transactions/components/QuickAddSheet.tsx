@@ -80,6 +80,8 @@ export interface QuickAddSheetProps {
   initialCategory?: { id: string; kind: CategoryKind };
   /** The More… picker opens scrolled to this parent. */
   initialParentId?: string;
+  /** Starts on this kind when no subcategory is preselected. */
+  initialKind?: CategoryKind;
   onClose: () => void;
   /**
    * Called after a save that changed something, with the saved entry and
@@ -97,6 +99,7 @@ export function QuickAddSheet({
   transaction,
   initialCategory,
   initialParentId,
+  initialKind,
   onClose,
   onSaved,
 }: QuickAddSheetProps) {
@@ -117,7 +120,7 @@ export function QuickAddSheet({
     defaultValues: transaction
       ? valuesFromTransaction(transaction)
       : {
-          kind: initialCategory?.kind ?? "expense",
+          kind: initialCategory?.kind ?? initialKind ?? "expense",
           amount_cents: null,
           category_id: initialCategory?.id ?? null,
           // "" means automatic: the default account for the subcategory.

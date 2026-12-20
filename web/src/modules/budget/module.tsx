@@ -4,6 +4,7 @@ import { BudgetLayout } from "./BudgetLayout";
 import {
   CategoryExpensesPage,
   DiscountsPage,
+  IncomePage,
   ParentExpensesPage,
 } from "./overview/ExpenseListPage";
 import { MonthPage } from "./overview/MonthPage";
@@ -45,6 +46,12 @@ export const budgetModule: ModuleDefinition = {
           path: "discounts",
           element: <DiscountsPage />,
           handle: { title: "Discounts saved" },
+        },
+        {
+          // Income has no parent screen; the month's Income line opens this.
+          path: "income",
+          element: <IncomePage />,
+          handle: { title: "Income" },
         },
         {
           path: "expenses/:id",

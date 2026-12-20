@@ -9,6 +9,8 @@ export interface QuickAddOptions {
   category?: { id: string; kind: CategoryKind };
   /** Open the More… picker scrolled to this parent (from a parent screen). */
   parentId?: string;
+  /** Start on Expense or Income (the income list starts on Income). */
+  kind?: CategoryKind;
 }
 
 export interface QuickAddApi {

@@ -169,12 +169,18 @@ function SummaryCard({ m, hasPlan }: { m: MonthOverview; hasPlan: boolean }) {
           )}
         </div>
       )}
-      <AmountLine
-        label="Income"
-        actual={m.income.actual_cents}
-        planned={hasPlan ? m.income.planned_cents : undefined}
-        className="mt-3"
-      />
+      {/* Income has no parent screen: the line opens the income list. */}
+      <Link
+        to={budgetPaths.income(m.month)}
+        className="-mx-2 mt-1 block rounded-lg px-2 py-1 hover:bg-slate-50"
+      >
+        <AmountLine
+          label="Income"
+          actual={m.income.actual_cents}
+          planned={hasPlan ? m.income.planned_cents : undefined}
+          chevron
+        />
+      </Link>
       {hasPlan && (
         <div className="mt-3">
           <p className={`font-medium ${toneClass[result.tone]}`}>
@@ -210,15 +216,18 @@ function AmountLine({
   label,
   actual,
   planned,
+  chevron = false,
   className = "",
 }: {
   label: string;
   actual: number;
   planned?: number;
+  /** A › after the amounts, for a line that is a link. */
+  chevron?: boolean;
   className?: string;
 }) {
   return (
-    <p
+    <span
       className={`flex items-baseline justify-between gap-3 text-slate-800 ${className}`}
     >
       <span>{label}</span>
@@ -229,8 +238,14 @@ function AmountLine({
         {planned !== undefined && (
           <span className="text-slate-500"> of {formatDollars(planned)}</span>
         )}
+        {chevron && (
+          <span aria-hidden="true" className="text-teal-700">
+            {" "}
+            ›
+          </span>
+        )}
       </span>
-    </p>
+    </span>
   );
 }
 
