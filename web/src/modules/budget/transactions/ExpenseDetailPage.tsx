@@ -17,12 +17,13 @@ import { useQuickAdd } from "./quickAddContext";
 
 /**
  * Where an entry lives in the drill down: its subcategory's list for its
- * month. Income has no parent screen, so it goes to its month.
+ * month. Income has no parent screen, so it goes to the month's income
+ * list.
  */
 function listPath(tx: Transaction): { to: string; label: string } {
   const month = tx.occurred_on.slice(0, 7);
   if (tx.kind === "income") {
-    return { to: budgetPaths.month(month), label: "Budget" };
+    return { to: budgetPaths.income(month), label: "Income" };
   }
   return {
     to: budgetPaths.category(tx.category.parent_id, tx.category.id, month),

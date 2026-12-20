@@ -79,7 +79,7 @@ Mobile first (iPhone, 390px wide). Desktop gets the same screens with more room.
   - Current month: "$860 left this month" or "$80 over plan so far".
   - Past month: "Finished $120 under plan" (green) or "Finished $80 over plan" (red), with a hint: "Consider moving it to savings" / "Consider covering it from savings".
   - Future month: "Planned: $3,000 spending, $4,200 income".
-- **Income line:** actual income vs planned income. Below it, if planned spending is more than planned income, a warning: "Plan spends $200 more than planned income."
+- **Income line:** actual income vs planned income. Below it, if planned spending is more than planned income, a warning: "Plan spends $200 more than planned income." Tap the Income line to see the month's income entries (the same list as screen 3); each opens its detail, where it can be edited or deleted. Income has no parent screen, so this is the only way into it.
 - **Parent bars:** one per parent with any plan or activity this month, in fixed order. Neutral until 100%, red when over. Parents with no plan and no spending are hidden behind "Show all".
 - **Discounts saved:** sum of (original price minus paid) for this month's expenses that have an original price. Tap it to see those expenses. Called "Discounts saved" everywhere so it never gets confused with the Savings category. It does not change spending, plan or the result line; it is a fun stat.
 - **Uncategorized does not exist:** every expense must have a subcategory, so there is nothing to clean up.

@@ -67,6 +67,15 @@ Clean and calm. Numbers right aligned, tabular figures (`font-variant-numeric: t
   - Tests: Go and Vitest cases for Douglas's case ($7,200 yearly in and out, no warning), the boundary with both sides rounded down, and yearly income alone pulling a plan back under. Update the existing tests that assert yearly income counts nowhere (`overview` `TestPlanWarning`, plan `TestGetTotals`, `planMath` tests).
 - From 024, a subcategory's `count` is its entries this month. For "All Food expenses (14)", add up `count` over the parent's subcategories. `discounts.count` is how many entries had an original price.
 
+## Fix after merge: income entries could not be reached
+
+Found after #27 merged. The temporary `/budget/expenses` list from 021 was the only screen that listed income, and this ticket removed it. The drill down covers the 10 expense parents only, so income entries had no way in, and could not be edited or deleted on the phone. Fixed in its own PR (branch `ticket/025b-income-list`):
+
+- The month screen's Income line is a link to `/budget/income?month=`, a new route that reuses the drill down's list (`IncomePage` in `overview/ExpenseListPage.tsx`, filtered with `kind=income`).
+- On that list the + button opens quick add on Income (`QuickAddOptions.kind`, `QuickAddSheet`'s `initialKind`).
+- An income entry's detail goes back to, and after a delete returns to, the month's income list instead of the month.
+- DESIGN.md's Income line now says it can be tapped.
+
 ## Out of scope
 
 Charts, search, account filters on these screens.

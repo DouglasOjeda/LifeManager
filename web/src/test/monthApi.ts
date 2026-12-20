@@ -145,7 +145,7 @@ export function buildMonthOverview(
 
 /**
  * GET /budget/transactions with its filters (month, category_id,
- * parent_id, discounted), newest first, `pageSize` at a time. The cursor
+ * parent_id, discounted, kind), newest first, `pageSize` at a time. The cursor
  * is the offset.
  */
 export function listTransactions(
@@ -159,6 +159,7 @@ export function listTransactions(
   const categoryId = params.get("category_id");
   const parentId = params.get("parent_id");
   const discounted = params.get("discounted") === "true";
+  const kind = params.get("kind");
   const offset = Number(params.get("cursor") ?? "0");
   const parentOf = new Map(
     tree.flatMap((p) => p.children.map((c) => [c.id, p.id] as const)),
@@ -170,7 +171,8 @@ export function listTransactions(
         (!month || t.occurred_on.startsWith(month)) &&
         (!categoryId || t.category.id === categoryId) &&
         (!parentId || parentOf.get(t.category.id) === parentId) &&
-        (!discounted || t.original_cents !== null),
+        (!discounted || t.original_cents !== null) &&
+        (!kind || t.kind === kind),
     )
     .sort(
       (a, b) =>

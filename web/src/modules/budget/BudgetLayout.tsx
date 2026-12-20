@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Outlet, useParams } from "react-router";
+import { Outlet, useMatch, useParams } from "react-router";
 import { accountsQuery } from "@/core/accounts/api";
 import { errorMessage } from "@/core/api/errors";
 import { usePermissions } from "@/core/auth/usePermissions";
@@ -88,6 +88,7 @@ export function BudgetLayout() {
           transaction={sheet.transaction}
           initialCategory={sheet.category}
           initialParentId={sheet.parentId}
+          initialKind={sheet.kind}
           onClose={() => setSheet(null)}
           onSaved={onSaved}
         />
@@ -104,8 +105,10 @@ export function BudgetLayout() {
  */
 function useRouteDefaults(): QuickAddOptions {
   const { parentId, categoryId } = useParams();
+  const onIncomeList = useMatch("/budget/income") !== null;
   const tree = useCategoryTree();
   return useMemo(() => {
+    if (onIncomeList) return { kind: "income" };
     if (!parentId) return {};
     const parent = tree.data?.find((p) => p.id === parentId);
     // Archived subcategories are missing from this tree: nothing to pick.
@@ -113,7 +116,7 @@ function useRouteDefaults(): QuickAddOptions {
     return category
       ? { category: { id: category.id, kind: category.kind }, parentId }
       : { parentId };
-  }, [parentId, categoryId, tree.data]);
+  }, [onIncomeList, parentId, categoryId, tree.data]);
 }
 
 /**

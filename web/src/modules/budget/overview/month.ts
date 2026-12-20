@@ -35,6 +35,7 @@ export const budgetPaths = {
   allInParent: (parentId: string, month: string) =>
     `/budget/c/${encodeURIComponent(parentId)}/all${q(month)}`,
   discounts: (month: string) => `/budget/discounts${q(month)}`,
+  income: (month: string) => `/budget/income${q(month)}`,
   expense: (id: string) => `/budget/expenses/${encodeURIComponent(id)}`,
   plan: (year: number) => `/budget/plan/${year}`,
 };

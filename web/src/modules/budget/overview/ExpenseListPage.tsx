@@ -74,6 +74,26 @@ export function DiscountsPage() {
   );
 }
 
+/**
+ * /budget/income: the month's income entries. Income has no parent screen;
+ * the month's Income line links here.
+ */
+export function IncomePage() {
+  const month = useMonthParam() ?? currentMonth();
+  return (
+    <ExpenseList
+      month={month}
+      filters={{ month, kind: "income" }}
+      back={{ to: budgetPaths.month(month), label: formatMonth(month) }}
+      title="Income"
+      total="spent"
+      emptyTitle="No income logged this month"
+      emptyMessage="Tap + to add income."
+      showCategory
+    />
+  );
+}
+
 /** Parent and subcategory names from the tree, archived ones included. */
 function useTreeNames(
   parentId: string,
@@ -93,6 +113,7 @@ interface ExpenseListProps {
   /** What the header total adds up: spending, or discounts saved. */
   total: "spent" | "saved";
   emptyTitle: string;
+  emptyMessage?: string;
   /** Name the subcategory on rows, for lists that span several. */
   showCategory: boolean;
 }
@@ -108,6 +129,7 @@ function ExpenseList({
   title,
   total,
   emptyTitle,
+  emptyMessage = "Tap + to add an expense.",
   showCategory,
 }: ExpenseListProps) {
   const list = useTransactions(filters);
@@ -147,7 +169,7 @@ function ExpenseList({
         <ErrorBanner error={list.error} onRetry={() => void list.refetch()} />
       )}
       {list.isSuccess && items.length === 0 && (
-        <EmptyState title={emptyTitle} message="Tap + to add an expense." />
+        <EmptyState title={emptyTitle} message={emptyMessage} />
       )}
 
       {groups.map((group) => (

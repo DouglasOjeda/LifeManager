@@ -470,6 +470,81 @@ describe("drill down", () => {
   });
 });
 
+describe("income", () => {
+  it("opens the month's income from the Income line, and an entry can be edited", async () => {
+    const { router, user } = setup("/budget?month=2026-12");
+
+    await user.click(
+      await within(
+        await screen.findByRole("region", { name: "Summary" }),
+      ).findByRole("link", { name: /Income/ }),
+    );
+    expect(currentPath(router)).toBe("/budget/income?month=2026-12");
+    expect(
+      await screen.findByRole("heading", { name: "Income", level: 2 }),
+    ).toBeTruthy();
+    const pay = await screen.findByRole("link", { name: /Paycheck/ });
+    expect(pay.textContent).toContain("+$4,200.00");
+    // Only income: no expenses in the list.
+    expect(screen.queryByRole("link", { name: /HEB weekly shop/ })).toBeNull();
+    expect(screen.getByText("Total").parentElement?.textContent).toBe(
+      "Total$4,200",
+    );
+
+    await user.click(pay);
+    expect(currentPath(router)).toBe("/budget/expenses/tx-pay");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const sheet = await screen.findByRole("dialog", { name: "Edit income" });
+    const amount = within(sheet).getByLabelText("Amount");
+    await user.clear(amount);
+    await user.type(amount, "4300");
+    await user.click(
+      within(sheet).getByRole("button", { name: "Save changes" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(screen.getByRole("link", { name: "Back" }));
+    expect(currentPath(router)).toBe("/budget/income?month=2026-12");
+    await waitFor(() =>
+      expect(screen.getByText("Total").parentElement?.textContent).toBe(
+        "Total$4,300",
+      ),
+    );
+    await user.click(screen.getByRole("link", { name: "December 2026" }));
+    await waitFor(() =>
+      expect(summary().textContent).toContain("Income$4,300 of $4,200"),
+    );
+  });
+
+  it("deletes an income entry and goes to the income list", async () => {
+    const { router, user } = setup("/budget/expenses/tx-pay");
+
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+    await waitFor(() =>
+      expect(currentPath(router)).toBe("/budget/income?month=2026-12"),
+    );
+    expect(await screen.findByText("No income logged this month")).toBeTruthy();
+  });
+
+  it("starts quick add on Income from the income list", async () => {
+    const { user } = setup("/budget/income?month=2026-12");
+
+    await screen.findByRole("link", { name: /Paycheck/ });
+    await user.click(screen.getByRole("button", { name: "Add expense" }));
+    const sheet = await screen.findByRole("dialog", { name: "Add income" });
+    expect(
+      within(sheet)
+        .getByRole("button", { name: "Income" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+});
+
 describe("quick add from the drill down", () => {
   it("preselects the subcategory of the list it is opened from", async () => {
     const { user } = setup("/budget/c/food/food-coffee?month=2026-12");
