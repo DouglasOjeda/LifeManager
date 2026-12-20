@@ -227,6 +227,16 @@ type HouseholdMember struct {
 	CreatedAt   time.Time     `json:"created_at"`
 }
 
+type PlanAmount struct {
+	HouseholdID  uuid.UUID   `json:"household_id"`
+	Year         int16       `json:"year"`
+	CategoryID   uuid.UUID   `json:"category_id"`
+	Month        pgtype.Int2 `json:"month"`
+	PlannedCents int64       `json:"planned_cents"`
+	CreatedAt    time.Time   `json:"created_at"`
+	UpdatedAt    time.Time   `json:"updated_at"`
+}
+
 type Session struct {
 	ID          uuid.UUID   `json:"id"`
 	TokenHash   []byte      `json:"token_hash"`

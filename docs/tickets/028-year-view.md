@@ -43,6 +43,10 @@ Same definitions as 024 (yearly items separate, refunds reduce actuals). One agg
 - Tapping a cell opens that parent (or subcategory) for that month (025 routes).
 - Link to this screen from the month screen.
 
+## Notes from earlier tickets
+
+- From 022, a `plan_amounts` row only counts when its shape matches the subcategory's current `plan_period`: `(p.month IS NULL) = (c.plan_period = 'yearly')`. Ignore the rest (they linger after a period switch). Yearly items are never spread into months.
+
 ## Out of scope
 
 Charts, export.

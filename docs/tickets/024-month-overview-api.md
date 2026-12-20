@@ -61,6 +61,9 @@ One endpoint that gives the month screen everything it needs: totals, the result
 
 - From 020, sums: `SumTransactions` in `api/db/queries/transactions.sql` already computes spending the way this ticket wants (`-amount_cents` for expenses, refunds reduce it; `amount_cents` for income) and the discount total (`original_cents + amount_cents` where an original is set). Reuse the same expressions so the month screen and the expense list totals always agree. `transactions_category_date_idx (household_id, category_id, occurred_on)` exists for the per subcategory month sums.
 - From 020, "today" for current/past/future month comes from `clock.Today(clock)` in `platform/clock` (APP_TIMEZONE). Mount the overview package in `internal/modules/budget/routes.go`.
+- From 022, reading plan rows: a `plan_amounts` row only counts when its shape matches the subcategory's **current** `plan_period` (`month` 1 to 12 for monthly, `month IS NULL` for yearly). Rows of the other shape linger after a period switch and must be ignored. Use the same predicate as `api/db/queries/plan_amounts.sql`: `(p.month IS NULL) = (c.plan_period = 'yearly')`, joined on `(household_id, category_id)`. Missing rows mean 0.
+- From 022, the plan API's `totals.yearly_items_cents` counts only yearly expense subcategories; yearly income subcategories are in no total. Keep the month screen consistent with that (or change both).
+- From 022, `budget.Deps` now has `Pool` for packages that write in a transaction; overview is read only and can keep using `Queries`.
 
 ## Out of scope
 
