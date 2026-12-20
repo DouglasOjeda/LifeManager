@@ -2,6 +2,7 @@ import { Icon } from "@/app/icons";
 import type { ModuleDefinition } from "@/app/modules";
 import { BudgetHomePage } from "./BudgetHomePage";
 import { BudgetLayout } from "./BudgetLayout";
+import { PlanPage } from "./plan/PlanPage";
 import { ExpenseDetailPage } from "./transactions/ExpenseDetailPage";
 import { ExpenseListPage } from "./transactions/ExpenseListPage";
 
@@ -38,6 +39,14 @@ export const budgetModule: ModuleDefinition = {
               element: <ExpenseDetailPage />,
               handle: { title: "Expense" },
             },
+          ],
+        },
+        {
+          path: "plan",
+          handle: { title: "Plan" },
+          children: [
+            { index: true, element: <PlanPage /> },
+            { path: ":year", element: <PlanPage /> },
           ],
         },
       ],

@@ -8,6 +8,8 @@ import { fieldErrorClass, labelClass } from "./styles";
 
 export interface MoneyFieldProps extends MoneyInputRules {
   label: string;
+  /** Keep the label for screen readers only, when the row shows the name. */
+  hideLabel?: boolean;
   /** The amount in cents, or null when empty or not valid. */
   cents: number | null;
   /** Called on every keystroke with the parsed cents (null if empty or invalid). */
@@ -31,6 +33,7 @@ export interface MoneyFieldProps extends MoneyInputRules {
  */
 export function MoneyField({
   label,
+  hideLabel = false,
   cents,
   onChange,
   error,
@@ -67,10 +70,10 @@ export function MoneyField({
 
   return (
     <div>
-      <label htmlFor={inputId} className={labelClass}>
+      <label htmlFor={inputId} className={hideLabel ? "sr-only" : labelClass}>
         {label}
       </label>
-      <div className="relative mt-1">
+      <div className={hideLabel ? "relative" : "relative mt-1"}>
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-base text-slate-500"

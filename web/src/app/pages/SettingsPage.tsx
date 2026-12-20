@@ -19,6 +19,11 @@ const links = [
     label: "Categories",
     description: "Rename groups, add, move and archive subcategories",
   },
+  {
+    to: "/budget/plan",
+    label: "Plan",
+    description: "Plan the year: amounts by category and income",
+  },
 ];
 
 export function SettingsPage() {
