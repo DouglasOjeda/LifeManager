@@ -13,6 +13,24 @@ ORDER BY parent_id NULLS FIRST, sort_order, lower(name), id;
 SELECT * FROM categories
 WHERE id = sqlc.arg(id) AND household_id = sqlc.arg(household_id);
 
+-- name: GetCategoryForUpdate :one
+-- GetCategory that also locks the row until the transaction ends, so writes
+-- that depend on the category (a plan PUT) run one at a time and see its
+-- current plan_period.
+SELECT * FROM categories
+WHERE id = sqlc.arg(id) AND household_id = sqlc.arg(household_id)
+FOR UPDATE;
+
+-- name: LockSubcategories :exec
+-- Locks every subcategory of the household until the transaction ends. A
+-- plan copy takes it first, so it waits for saves (GetCategoryForUpdate)
+-- and other copies, and they wait for it. Rows lock in id order, so two
+-- copies cannot deadlock.
+SELECT id FROM categories
+WHERE household_id = sqlc.arg(household_id) AND parent_id IS NOT NULL
+ORDER BY id
+FOR UPDATE;
+
 -- name: CountParentCategories :one
 SELECT count(*) FROM categories
 WHERE household_id = sqlc.arg(household_id) AND parent_id IS NULL;

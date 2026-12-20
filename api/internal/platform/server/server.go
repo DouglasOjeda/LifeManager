@@ -70,7 +70,7 @@ func NewRouter(d Deps) http.Handler {
 
 		// Other core routes mount here too. Modules mount under their own
 		// prefix.
-		r.Mount("/budget", budget.Routes(budget.Deps{Queries: d.Queries, Clock: d.Clock}))
+		r.Mount("/budget", budget.Routes(budget.Deps{Pool: d.Pool, Queries: d.Queries, Clock: d.Clock}))
 	})
 	return r
 }

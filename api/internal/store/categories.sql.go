@@ -173,6 +173,39 @@ func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (Categ
 	return i, err
 }
 
+const getCategoryForUpdate = `-- name: GetCategoryForUpdate :one
+SELECT id, household_id, parent_id, slug, name, kind, plan_period, sort_order, archived_at, created_at, updated_at FROM categories
+WHERE id = $1 AND household_id = $2
+FOR UPDATE
+`
+
+type GetCategoryForUpdateParams struct {
+	ID          uuid.UUID `json:"id"`
+	HouseholdID uuid.UUID `json:"household_id"`
+}
+
+// GetCategory that also locks the row until the transaction ends, so writes
+// that depend on the category (a plan PUT) run one at a time and see its
+// current plan_period.
+func (q *Queries) GetCategoryForUpdate(ctx context.Context, arg GetCategoryForUpdateParams) (Category, error) {
+	row := q.db.QueryRow(ctx, getCategoryForUpdate, arg.ID, arg.HouseholdID)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.ParentID,
+		&i.Slug,
+		&i.Name,
+		&i.Kind,
+		&i.PlanPeriod,
+		&i.SortOrder,
+		&i.ArchivedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listCategories = `-- name: ListCategories :many
 
 SELECT id, household_id, parent_id, slug, name, kind, plan_period, sort_order, archived_at, created_at, updated_at FROM categories
@@ -220,6 +253,22 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockSubcategories = `-- name: LockSubcategories :exec
+SELECT id FROM categories
+WHERE household_id = $1 AND parent_id IS NOT NULL
+ORDER BY id
+FOR UPDATE
+`
+
+// Locks every subcategory of the household until the transaction ends. A
+// plan copy takes it first, so it waits for saves (GetCategoryForUpdate)
+// and other copies, and they wait for it. Rows lock in id order, so two
+// copies cannot deadlock.
+func (q *Queries) LockSubcategories(ctx context.Context, householdID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockSubcategories, householdID)
+	return err
 }
 
 const unarchiveSubcategory = `-- name: UnarchiveSubcategory :one

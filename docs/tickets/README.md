@@ -44,7 +44,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 019 | [First production deploy and iPhone install](019-first-deploy.md) **[manual]** | 012, 018 | [x] |
 | 020 | [Expenses and income API](020-expenses-api.md) | 010, 011 | [x] |
 | 021 | [Quick add, expense detail and edit UI](021-quick-add-ui.md) | 012, 020 | [x] |
-| 022 | [Yearly plan API](022-plan-api.md) | 020 | [ ] |
+| 022 | [Yearly plan API](022-plan-api.md) | 020 | [x] |
 | 023 | [Plan editor UI](023-plan-ui.md) | 021, 022 | [ ] |
 | 024 | [Month overview API](024-month-overview-api.md) | 022 | [ ] |
 | 025 | [Month screen and drill down UI](025-month-ui.md) | 021, 024 | [ ] |

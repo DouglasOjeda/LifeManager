@@ -32,6 +32,10 @@ Route `/budget/plan/:year` (default current year). Linked from the month screen 
 ## Notes from earlier tickets
 
 - From 012: the "Add subcategory" sheet is `SubcategorySheet` in `web/src/core/categories/components/SubcategorySheet.tsx`. Pass `parent`, `subcategory={null}`, `parents` (the tree) and `onClose`. It already has the "Plan this yearly" switch. `MoneyField` takes `cents` and `onChange`, and allows $0 by default, which a plan needs.
+- From 022, the API is mounted at `/api/v1/budget/plans` (plural). `PUT /{year}/categories/{id}` returns that one subcategory in the same shape as a GET `categories[]` entry (`months`, `same_every_month`, `yearly_cents`, ...), so the optimistic update can drop the response straight in. A yearly subcategory comes back with 12 zero `months` and its amount in `yearly_cents`; a monthly one has `yearly_cents: null`.
+- From 022, `GET /years` returns `{"items": [2026, 2027]}`, oldest first. A year "has a plan" when it has a stored amount that counts for the subcategory's current period; the copy endpoint's 409 uses the same test, so "only show Copy for empty years" can trust `/years` (or all zero totals).
+- From 022, `totals.yearly_items_cents` sums only yearly **expense** subcategories. A yearly income subcategory (say a bonus) shows in its own `yearly_cents` and in no total. Decide in this ticket whether the Yearly items section lists income ones too.
+- From 022, archived subcategories that still have amounts this year come back with `archived: true`, and PUT still accepts them (so an old amount can be zeroed). Show them read only or with just a clear action, your call.
 
 ## Out of scope
 
