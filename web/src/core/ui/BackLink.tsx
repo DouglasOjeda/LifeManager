@@ -1,4 +1,5 @@
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { useCanGoBack } from "./historyContext";
 
 /**
  * "‹ Settings" at the top of a sub page, since the top bar has no back
@@ -16,9 +17,8 @@ export function BackLink({
   history?: boolean;
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
-  // The first page of a visit has the key "default".
-  const goBack = history && location.key !== "default";
+  const canGoBack = useCanGoBack();
+  const goBack = history && canGoBack;
   return (
     <Link
       to={to}

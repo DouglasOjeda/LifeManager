@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "@/core/api/client";
 import { usePermissions } from "@/core/auth/usePermissions";
 import { BackLink } from "@/core/ui/BackLink";
@@ -7,11 +7,14 @@ import { Button } from "@/core/ui/Button";
 import { ConfirmDialog } from "@/core/ui/ConfirmDialog";
 import { EmptyState } from "@/core/ui/EmptyState";
 import { ErrorBanner } from "@/core/ui/ErrorBanner";
+import { useCanGoBack } from "@/core/ui/historyContext";
 import { Spinner } from "@/core/ui/Spinner";
 import { useToast } from "@/core/ui/toastContext";
 import { formatLongDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { budgetPaths } from "../overview/month";
+import { RuleSheet } from "../recurring/components/RuleSheet";
+import { valuesFromTransaction } from "../recurring/ruleForm";
 import { useDeleteTransaction, useTransaction, type Transaction } from "./api";
 import { useQuickAdd } from "./quickAddContext";
 
@@ -36,18 +39,14 @@ export function ExpenseDetailPage() {
   const { id = "" } = useParams();
   const tx = useTransaction(id);
 
-  const location = useLocation();
+  const canGoBack = useCanGoBack();
   const back = tx.data ? listPath(tx.data) : { to: "/budget", label: "Budget" };
 
   return (
     <div className="flex flex-col gap-4">
       {/* Reached from a subcategory, a parent's list or discounts: go back
           to whichever it was. */}
-      <BackLink
-        to={back.to}
-        label={location.key === "default" ? back.label : "Back"}
-        history
-      />
+      <BackLink to={back.to} label={canGoBack ? "Back" : back.label} history />
       {tx.isPending && <Spinner label="Loading" />}
       {tx.isError &&
         (tx.error instanceof ApiError && tx.error.status === 404 ? (
@@ -68,9 +67,10 @@ function Detail({ tx }: { tx: Transaction }) {
   const quickAdd = useQuickAdd();
   const remove = useDeleteTransaction();
   const navigate = useNavigate();
-  const location = useLocation();
+  const canGoBack = useCanGoBack();
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [makingRecurring, setMakingRecurring] = useState(false);
   const [deleteError, setDeleteError] = useState<unknown>(null);
 
   const doDelete = () => {
@@ -79,10 +79,10 @@ function Detail({ tx }: { tx: Transaction }) {
       onSuccess: () => {
         toast.show({ message: `Deleted ${formatCents(tx.display_cents)}` });
         // Back to the list it was opened from, or to its subcategory's.
-        if (location.key === "default") {
-          void navigate(listPath(tx).to, { replace: true });
-        } else {
+        if (canGoBack) {
           void navigate(-1);
+        } else {
+          void navigate(listPath(tx).to, { replace: true });
         }
       },
       onError: (err) => {
@@ -142,6 +142,17 @@ function Detail({ tx }: { tx: Transaction }) {
             <span className="text-slate-400">—</span>
           )}
         </Row>
+        {tx.recurring && (
+          <Row label="Recurring">
+            <Link
+              to={`/settings/recurring?rule=${encodeURIComponent(tx.recurring.rule_id)}`}
+              className="font-medium text-teal-700"
+            >
+              {tx.recurring.name}
+              <span aria-hidden="true"> ›</span>
+            </Link>
+          </Row>
+        )}
       </dl>
 
       {deleteError !== null && <ErrorBanner error={deleteError} />}
@@ -160,7 +171,24 @@ function Detail({ tx }: { tx: Transaction }) {
           >
             Delete
           </Button>
+          {/* A refund is a one off; an entry from a rule already repeats. */}
+          {!tx.is_refund && !tx.recurring && (
+            <Button
+              variant="ghost"
+              className="col-span-2"
+              onClick={() => setMakingRecurring(true)}
+            >
+              Make recurring
+            </Button>
+          )}
         </div>
+      )}
+
+      {canWrite && makingRecurring && (
+        <RuleSheet
+          initialValues={valuesFromTransaction(tx)}
+          onClose={() => setMakingRecurring(false)}
+        />
       )}
 
       <ConfirmDialog

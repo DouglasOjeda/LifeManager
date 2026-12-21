@@ -3,6 +3,7 @@ import { AccountsSettingsPage } from "@/core/accounts/AccountsSettingsPage";
 import { LoginPage } from "@/core/auth/LoginPage";
 import { GuestOnly, RequireAuth } from "@/core/auth/RequireAuth";
 import { CategoriesSettingsPage } from "@/core/categories/CategoriesSettingsPage";
+import { RecurringSettingsPage } from "@/modules/budget/recurring/RecurringSettingsPage";
 import { Layout } from "./Layout";
 import { modules } from "./modules";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -52,6 +53,11 @@ export const routes: RouteObject[] = [
                 path: "categories",
                 element: <CategoriesSettingsPage />,
                 handle: title("Categories"),
+              },
+              {
+                path: "recurring",
+                element: <RecurringSettingsPage />,
+                handle: title("Recurring"),
               },
             ],
           },

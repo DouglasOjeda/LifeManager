@@ -1,6 +1,12 @@
 import type { Account } from "@/core/accounts/api";
 import type { Me } from "@/core/auth/api";
 import type {
+  PendingOccurrence,
+  RecurringRule,
+} from "@/modules/budget/recurring/api";
+import { dueDates } from "@/modules/budget/recurring/schedule";
+import { todayISO } from "@/lib/dates";
+import type {
   EntryHints,
   Transaction,
 } from "@/modules/budget/transactions/api";
@@ -52,10 +58,12 @@ type Body = Record<string, unknown>;
 
 /**
  * Stubs a logged in session (/auth/me) plus the accounts, categories,
- * transactions and month endpoints the budget screens use. Transactions
- * are kept in memory and signed like the server does; every write is
- * recorded. Lists take any filter, `pageSize` entries a page. Months are
- * built from the entries and `plan`, which also answers the plan years.
+ * transactions, month and recurring endpoints the budget screens use.
+ * Transactions are kept in memory and signed like the server does; every
+ * write is recorded. Lists take any filter, `pageSize` entries a page.
+ * Months are built from the entries and `plan`, which also answers the
+ * plan years. Recurring rules add what is due through today when they are
+ * created, the way 026 does: entries for Auto, pending items for Confirm.
  */
 export function stubBudgetApi(
   options: {
@@ -63,12 +71,16 @@ export function stubBudgetApi(
     transactions?: Transaction[];
     plan?: StubPlan;
     pageSize?: number;
+    rules?: RecurringRule[];
+    pending?: PendingOccurrence[];
     extra?: Record<string, Handler>;
   } = {},
 ) {
   const accounts = [cashAccount, chaseAccount, amexAccount];
   const tree = seededTree();
   let transactions = [...(options.transactions ?? [])];
+  let rules = [...(options.rules ?? [])];
+  let pending = [...(options.pending ?? [])];
   let nextId = 1;
   const writes: { key: string; body: Body | null }[] = [];
 
@@ -136,6 +148,172 @@ export function stubBudgetApi(
     created_at: "2026-12-03T12:00:00Z",
   };
 
+  const blankRule: RecurringRule = {
+    id: "",
+    name: "",
+    amount_cents: 0,
+    kind: "expense",
+    category: { id: "", name: "", parent_id: "", parent_name: "" },
+    account: { id: "", name: "", type: "cash" },
+    cadence: "monthly",
+    day_of_month: 1,
+    month_of_year: null,
+    mode: "confirm",
+    starts_on: "",
+    ends_on: null,
+    paused: false,
+    paused_at: null,
+    next_due_on: null,
+    created_at: "2026-12-03T12:00:00Z",
+    updated_at: "2026-12-03T12:00:00Z",
+  };
+
+  /** A rule from a create or patch body, with its next due date. */
+  const applyRule = (base: RecurringRule, b: Body): RecurringRule => {
+    const categoryId = (b.category_id as string) ?? base.category.id;
+    const cat = findCategory(categoryId);
+    const account =
+      accounts.find(
+        (a) => a.id === ((b.account_id as string) ?? base.account.id),
+      ) ?? cashAccount;
+    const rule: RecurringRule = {
+      ...base,
+      name: (b.name as string) ?? base.name,
+      amount_cents: (b.amount_cents as number) ?? base.amount_cents,
+      kind: cat.child.kind,
+      category: {
+        id: cat.child.id,
+        name: cat.child.name,
+        parent_id: cat.parent.id,
+        parent_name: cat.parent.name,
+      },
+      account: { id: account.id, name: account.name, type: account.type },
+      cadence: (b.cadence as RecurringRule["cadence"]) ?? base.cadence,
+      day_of_month: (b.day_of_month as number) ?? base.day_of_month,
+      month_of_year:
+        "month_of_year" in b
+          ? (b.month_of_year as number | null)
+          : b.cadence === "monthly"
+            ? null
+            : base.month_of_year,
+      mode: (b.mode as RecurringRule["mode"]) ?? base.mode,
+      starts_on: (b.starts_on as string) ?? base.starts_on,
+      ends_on: "ends_on" in b ? (b.ends_on as string | null) : base.ends_on,
+    };
+    return withNextDue(rule);
+  };
+
+  const tomorrow = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return todayISO(d);
+  };
+
+  const withNextDue = (rule: RecurringRule): RecurringRule => ({
+    ...rule,
+    next_due_on: rule.paused
+      ? null
+      : (dueDates(rule, tomorrow(), "2100-12-31", 1)[0] ?? null),
+  });
+
+  /** An entry for a rule's due date, as confirming or Auto adds it. */
+  const addRecurringEntry = (
+    rule: Pick<RecurringRule, "id" | "name">,
+    b: Body,
+  ): Transaction => {
+    const tx: Transaction = {
+      ...apply({ ...blank, id: `tx-new-${nextId++}` }, b),
+      recurring: { rule_id: rule.id, name: rule.name },
+    };
+    transactions.push(tx);
+    Object.assign(handlers, entryHandlers());
+    return tx;
+  };
+
+  /** What creating a rule adds at once: everything due through today. */
+  const generate = (rule: RecurringRule) => {
+    for (const due of dueDates(rule, rule.starts_on, todayISO())) {
+      if (rule.mode === "auto") {
+        addRecurringEntry(rule, {
+          occurred_on: due,
+          amount_cents: rule.amount_cents,
+          category_id: rule.category.id,
+          account_id: rule.account.id,
+          description: rule.name,
+        });
+      } else {
+        pending.push({
+          id: `occ-new-${nextId++}`,
+          due_on: due,
+          rule: { id: rule.id, name: rule.name },
+          amount_cents: rule.amount_cents,
+          kind: rule.kind,
+          category: rule.category,
+          account: rule.account,
+        });
+      }
+    }
+  };
+
+  const recurringFallback = (
+    key: string,
+    init: RequestInit | undefined,
+  ): Response | undefined => {
+    const occurrence =
+      /^POST \/budget\/recurring\/occurrences\/([^/]+)\/(confirm|skip)$/.exec(
+        key,
+      );
+    if (occurrence) {
+      const [, id, action] = occurrence;
+      const b = parse(init);
+      writes.push({ key, body: b });
+      const item = pending.find((p) => p.id === id);
+      if (!item) {
+        return jsonResponse(409, {
+          error: { code: "conflict", message: "already handled" },
+        });
+      }
+      pending = pending.filter((p) => p.id !== id);
+      if (action === "skip") return new Response(null, { status: 204 });
+      const tx = addRecurringEntry(item.rule, {
+        occurred_on: (b?.occurred_on as string) ?? item.due_on,
+        amount_cents: (b?.amount_cents as number) ?? item.amount_cents,
+        category_id: item.category.id,
+        account_id: (b?.account_id as string) ?? item.account.id,
+        description: item.rule.name,
+      });
+      return jsonResponse(200, tx);
+    }
+    const ruleAction =
+      /^(PATCH|DELETE|POST) \/budget\/recurring\/([^/]+?)(\/pause|\/resume)?$/.exec(
+        key,
+      );
+    if (ruleAction) {
+      const [, method, id, action] = ruleAction;
+      const b = parse(init);
+      writes.push({ key, body: b });
+      const rule = rules.find((r) => r.id === id);
+      if (!rule) return notFound();
+      if (method === "DELETE") {
+        rules = rules.filter((r) => r.id !== id);
+        pending = pending.filter((p) => p.rule.id !== id);
+        return new Response(null, { status: 204 });
+      }
+      let updated: RecurringRule;
+      if (action === "/pause") {
+        updated = { ...rule, paused: true, paused_at: "2026-12-03T12:00:00Z" };
+      } else if (action === "/resume") {
+        updated = { ...rule, paused: false, paused_at: null };
+      } else {
+        updated = applyRule(rule, b ?? {});
+      }
+      updated = withNextDue(updated);
+      rules = rules.map((r) => (r.id === id ? updated : r));
+      return jsonResponse(200, updated);
+    }
+    return undefined;
+  };
+
   const notFound = () =>
     jsonResponse(404, { error: { code: "not_found", message: "not found" } });
 
@@ -181,6 +359,17 @@ export function stubBudgetApi(
       jsonResponse(200, incomeHints),
     "GET /budget/plans/years": () =>
       jsonResponse(200, { items: options.plan?.years ?? [] }),
+    "GET /budget/recurring": () => jsonResponse(200, { items: rules }),
+    "GET /budget/recurring/pending": () =>
+      jsonResponse(200, { items: pending }),
+    "POST /budget/recurring": (init) => {
+      const b = parse(init) ?? {};
+      writes.push({ key: "POST /budget/recurring", body: b });
+      const rule = applyRule({ ...blankRule, id: `rule-new-${nextId++}` }, b);
+      rules = [...rules, rule].sort((x, y) => x.name.localeCompare(y.name));
+      generate(rule);
+      return jsonResponse(201, rule);
+    },
     "POST /budget/transactions": (init) => {
       const b = parse(init) ?? {};
       writes.push({ key: "POST /budget/transactions", body: b });
@@ -193,7 +382,7 @@ export function stubBudgetApi(
     ...options.extra,
   };
 
-  const fetchMock = stubApi(handlers, (key) => {
+  const fetchMock = stubApi(handlers, (key, init) => {
     const list = /^GET \/budget\/transactions\?(.*)$/.exec(key);
     if (list) {
       return jsonResponse(
@@ -208,12 +397,15 @@ export function stubBudgetApi(
     }
     const month = /^GET \/budget\/months\/(\d{4}-\d{2})$/.exec(key);
     if (month) {
-      return jsonResponse(
-        200,
-        buildMonthOverview(month[1] ?? "", tree, transactions, options.plan),
-      );
+      const m = month[1] ?? "";
+      return jsonResponse(200, {
+        ...buildMonthOverview(m, tree, transactions, options.plan),
+        pending_recurring_count: pending.filter(
+          (p) => p.due_on.slice(0, 7) <= m,
+        ).length,
+      });
     }
-    return undefined;
+    return recurringFallback(key, init);
   });
 
   return {
@@ -221,6 +413,12 @@ export function stubBudgetApi(
     writes,
     get transactions() {
       return transactions;
+    },
+    get rules() {
+      return rules;
+    },
+    get pending() {
+      return pending;
     },
   };
 }

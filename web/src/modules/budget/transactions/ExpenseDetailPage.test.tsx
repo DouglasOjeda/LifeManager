@@ -2,8 +2,15 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubBudgetApi } from "@/test/budgetApi";
-import { groceriesTx, viewerMe } from "@/test/fixtures";
-import { apiError, currentPath, renderApp } from "@/test/renderApp";
+import { groceriesTx, rentRule, viewerMe } from "@/test/fixtures";
+import {
+  apiError,
+  currentPath,
+  jsonResponse,
+  renderApp,
+  testMe,
+  unauthenticated,
+} from "@/test/renderApp";
 import type { Transaction } from "./api";
 
 beforeEach(() => {
@@ -149,6 +156,124 @@ describe("ExpenseDetailPage", () => {
     expect(
       await screen.findByText("Nothing logged here this month"),
     ).toBeTruthy();
+  });
+
+  it("names the rule an entry came from and links to it", async () => {
+    const fromRule: Transaction = {
+      ...groceriesTx,
+      recurring: { rule_id: "rule-rent", name: "Rent" },
+    };
+    stubBudgetApi({ transactions: [fromRule], rules: [rentRule] });
+    const { user, router } = await renderDetail(fromRule);
+
+    expect(row("Recurring")).toBe("Rent ›");
+    // It already repeats: nothing to make recurring.
+    expect(screen.queryByRole("button", { name: "Make recurring" })).toBeNull();
+
+    await user.click(screen.getByRole("link", { name: /Rent/ }));
+    expect(currentPath(router)).toBe("/settings/recurring?rule=rule-rent");
+    expect(
+      await screen.findByRole("dialog", { name: "Edit recurring" }),
+    ).toBeTruthy();
+  });
+
+  it("makes a rule from the entry, filled in, starting next month", async () => {
+    const api = stubBudgetApi({ transactions: [groceriesTx] });
+    const { user } = await renderDetail();
+    expect(screen.queryByText("Recurring", { selector: "dt" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Make recurring" }));
+    const sheet = await screen.findByRole("dialog", { name: "New recurring" });
+    expect(within(sheet).getByLabelText<HTMLInputElement>("Name").value).toBe(
+      "HEB weekly shop",
+    );
+    expect(within(sheet).getByLabelText<HTMLInputElement>("Amount").value).toBe(
+      "45.12",
+    );
+    expect(
+      within(sheet).getByRole("button", { name: /^Category/ }).textContent,
+    ).toContain("Food › Groceries");
+    expect(
+      within(sheet).getByLabelText<HTMLSelectElement>("Account").value,
+    ).toBe("acc-amex");
+    expect(within(sheet).getByLabelText<HTMLSelectElement>("Day").value).toBe(
+      "3",
+    );
+    expect(
+      within(sheet)
+        .getByRole("button", { name: "Confirm" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(within(sheet).getByLabelText<HTMLInputElement>("Starts").value).toBe(
+      "2027-01-01",
+    );
+
+    await user.click(
+      within(sheet).getByRole("button", { name: "Add recurring" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.writes).toEqual([
+      {
+        key: "POST /budget/recurring",
+        body: {
+          name: "HEB weekly shop",
+          amount_cents: 4512,
+          category_id: "food-groceries",
+          account_id: "acc-amex",
+          cadence: "monthly",
+          day_of_month: 3,
+          month_of_year: null,
+          mode: "confirm",
+          starts_on: "2027-01-01",
+          ends_on: null,
+        },
+      },
+    ]);
+    expect(
+      await screen.findByText(
+        "Added HEB weekly shop · next on Sun, Jan 3, 2027",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("offers no Make recurring for a refund", async () => {
+    const refund: Transaction = { ...groceriesTx, is_refund: true };
+    stubBudgetApi({ transactions: [refund] });
+    await renderDetail(refund);
+    expect(screen.queryByRole("button", { name: "Make recurring" })).toBeNull();
+  });
+
+  it("goes Back to the subcategory list when it was opened through login", async () => {
+    let loggedIn = false;
+    stubBudgetApi({
+      transactions: [groceriesTx],
+      extra: {
+        "GET /auth/me": () =>
+          loggedIn ? jsonResponse(200, testMe) : unauthenticated(),
+        "POST /auth/login": () => {
+          loggedIn = true;
+          return jsonResponse(200, testMe);
+        },
+      },
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp("/budget/expenses/tx-1");
+
+    await screen.findByRole("heading", { name: "Log in" });
+    expect(currentPath(router)).toBe("/login?next=/budget/expenses/tx-1");
+    await user.type(screen.getByLabelText("Email"), "douglas@example.com");
+    await user.type(screen.getByLabelText("Password"), "secret-password");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await screen.findByText("Date", { selector: "dt" });
+
+    // Nothing of the app is behind it: Back names where it goes.
+    expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
+    await user.click(screen.getByRole("link", { name: "Groceries" }));
+    await waitFor(() =>
+      expect(currentPath(router)).toBe(
+        "/budget/c/food/food-groceries?month=2026-12",
+      ),
+    );
   });
 
   it("says when the entry does not exist", async () => {

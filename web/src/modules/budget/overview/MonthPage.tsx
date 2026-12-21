@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { usePermissions } from "@/core/auth/usePermissions";
 import { useCategoryTree } from "@/core/categories/api";
 import { EmptyState } from "@/core/ui/EmptyState";
@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/core/ui/ErrorBanner";
 import { Spinner } from "@/core/ui/Spinner";
 import { addMonths, currentMonth, parseMonth } from "@/lib/dates";
 import { formatDollars } from "@/lib/money";
+import { PendingSheet } from "../recurring/components/PendingSheet";
 import {
   useMonthOverview,
   usePrefetchNeighbours,
@@ -17,7 +18,12 @@ import {
 import { BarRow } from "./components/BarRow";
 import { MonthSwitcher } from "./components/MonthSwitcher";
 import { ProgressBar } from "./components/ProgressBar";
-import { budgetPaths, isBudgetMonth, useMonthParam } from "./month";
+import {
+  PENDING_PARAM,
+  budgetPaths,
+  isBudgetMonth,
+  useMonthParam,
+} from "./month";
 import {
   barPercent,
   percentText,
@@ -52,7 +58,13 @@ export function MonthPage() {
       />
     );
   }
-  return <MonthView month={month} />;
+  return (
+    <>
+      <MonthView month={month} />
+      {/* Outside the swipe area: touches in a sheet bubble to its parent. */}
+      <PendingRecurring month={month} />
+    </>
+  );
 }
 
 function MonthView({ month }: { month: string }) {
@@ -87,6 +99,45 @@ function MonthView({ month }: { month: string }) {
   );
 }
 
+/**
+ * The recurring items to confirm, open while the URL has ?confirm=recurring
+ * (the month screen's "N recurring to confirm" link).
+ */
+function PendingRecurring({ month }: { month: string }) {
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  if (params.get(PENDING_PARAM) !== "recurring") return null;
+
+  const close = () => {
+    // Opened from the link: Back to the month. Opened from a shared URL
+    // or a reload: drop the param.
+    if (isFromMonthLink(location.state)) {
+      void navigate(-1);
+      return;
+    }
+    setParams(
+      (p) => {
+        p.delete(PENDING_PARAM);
+        return p;
+      },
+      { replace: true },
+    );
+  };
+  return <PendingSheet month={month} onClose={close} />;
+}
+
+const fromMonthLink = { pendingFromMonth: true };
+
+function isFromMonthLink(state: unknown): boolean {
+  return (
+    typeof state === "object" &&
+    state !== null &&
+    "pendingFromMonth" in state &&
+    state.pendingFromMonth === true
+  );
+}
+
 function MonthBody({
   m,
   year,
@@ -118,10 +169,16 @@ function MonthBody({
         />
       )}
       {m.pending_recurring_count > 0 && (
-        // 027 makes this a link to the recurring entries to confirm.
-        <p className={`${cardClass} px-4 py-3 font-medium text-slate-800`}>
+        <Link
+          to={budgetPaths.pendingRecurring(m.month)}
+          state={fromMonthLink}
+          className={`${cardClass} flex min-h-14 items-center justify-between gap-3 px-4 py-3 font-medium text-slate-800 hover:bg-slate-50`}
+        >
           {m.pending_recurring_count} recurring to confirm
-        </p>
+          <span aria-hidden="true" className="text-teal-700">
+            ›
+          </span>
+        </Link>
       )}
       <nav aria-label="Budget pages" className="flex gap-2">
         <Link

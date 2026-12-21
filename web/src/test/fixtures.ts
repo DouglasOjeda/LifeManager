@@ -1,6 +1,10 @@
 import type { Account } from "@/core/accounts/api";
 import type { ParentCategory, PlanPeriod } from "@/core/categories/api";
 import type { Me } from "@/core/auth/api";
+import type {
+  PendingOccurrence,
+  RecurringRule,
+} from "@/modules/budget/recurring/api";
 import type { Transaction } from "@/modules/budget/transactions/api";
 import { testMe } from "./renderApp";
 
@@ -106,4 +110,46 @@ export const groceriesTx: Transaction = {
   account: { id: "acc-amex", name: "Amex", type: "credit_card" },
   recurring: null,
   created_at: "2026-12-03T15:00:00Z",
+};
+
+/** Rent on the 1st, Auto, from Chase. */
+export const rentRule: RecurringRule = {
+  id: "rule-rent",
+  name: "Rent",
+  amount_cents: 150000,
+  kind: "expense",
+  category: {
+    id: "housing-rent-mortgage",
+    name: "Rent/Mortgage",
+    parent_id: "housing",
+    parent_name: "Housing",
+  },
+  account: { id: "acc-chase", name: "Chase Checking", type: "checking" },
+  cadence: "monthly",
+  day_of_month: 1,
+  month_of_year: null,
+  mode: "auto",
+  starts_on: "2026-01-01",
+  ends_on: null,
+  paused: false,
+  paused_at: null,
+  next_due_on: "2027-01-01",
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-01T00:00:00Z",
+};
+
+/** A Netflix charge on the Amex waiting for a confirm. */
+export const netflixPending: PendingOccurrence = {
+  id: "occ-netflix",
+  due_on: "2026-12-02",
+  rule: { id: "rule-netflix", name: "Netflix" },
+  amount_cents: 1549,
+  kind: "expense",
+  category: {
+    id: "personal-subscriptions",
+    name: "Subscriptions",
+    parent_id: "personal",
+    parent_name: "Personal",
+  },
+  account: { id: "acc-amex", name: "Amex", type: "credit_card" },
 };
