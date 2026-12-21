@@ -347,6 +347,23 @@ func TestMonthGeneratesFirst(t *testing.T) {
 	}
 }
 
+// The year view generates first too, so it never lags the month screen.
+func TestYearGeneratesFirst(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	f := newFixture(t, e.srv, store.HouseholdRoleOwner)
+	f.insertRule(t, "Rent", 150000, f.cat(t, "housing", "Rent/Mortgage"), 1, "auto", "2026-12-01")
+
+	y := decode[struct {
+		Spending struct {
+			ActualCents [12]int64 `json:"actual_cents"`
+		} `json:"spending"`
+	}](t, f.send(t, http.MethodGet, "/budget/years/2026", ""), http.StatusOK)
+	if y.Spending.ActualCents[11] != 150000 {
+		t.Errorf("december spending = %d, want rent's 150000", y.Spending.ActualCents[11])
+	}
+}
+
 // The background job generates for every household with an active rule.
 func TestJob(t *testing.T) {
 	t.Parallel()

@@ -110,3 +110,71 @@ export function usePrefetchNeighbours(month: string, ready: boolean) {
     return () => window.clearTimeout(id);
   }, [month, ready, queryClient]);
 }
+
+// GET /budget/years/{yyyy} (028): the month numbers above, for all 12
+// months side by side. Every array holds 12 months, January first.
+
+/** Actual against planned for each month, and for the year. */
+export interface YearAmounts {
+  actual_cents: number[];
+  planned_cents: number[];
+  total_actual_cents: number;
+  total_planned_cents: number;
+}
+
+/** One monthly expense subcategory over the year. */
+export interface YearCategory extends YearAmounts {
+  id: string;
+  name: string;
+  archived: boolean;
+}
+
+/** A fixed expense parent: the sum of its monthly subcategories. */
+export interface YearParent extends YearAmounts {
+  id: string;
+  slug: string;
+  name: string;
+  categories: YearCategory[];
+}
+
+/** A yearly expense subcategory: what was paid each month. */
+export interface YearYearlyItem {
+  id: string;
+  name: string;
+  parent_id: string;
+  parent_name: string;
+  actual_cents: number[];
+  total_actual_cents: number;
+  planned_year_cents: number;
+  over: boolean;
+}
+
+export interface YearOverview {
+  year: number;
+  /** "YYYY-MM", January to December. */
+  months: string[];
+  /** This month's index in months, or null when it is not this year. */
+  current_month_index: number | null;
+  /** All 10 expense parents in fixed order. */
+  parents: YearParent[];
+  spending: YearAmounts;
+  income: YearAmounts;
+  /** Spending planned minus actual per month; negative is over. */
+  result_cents: number[];
+  discounts_saved_cents: number[];
+  total_discounts_saved_cents: number;
+  yearly_items: YearYearlyItem[];
+}
+
+// Entry and recurring writes invalidate ["budget", "year"].
+export const yearKeys = {
+  all: ["budget", "year"] as const,
+  year: (year: number) => [...yearKeys.all, year] as const,
+};
+
+export function useYearOverview(year: number) {
+  return useQuery({
+    queryKey: yearKeys.year(year),
+    queryFn: () => apiFetch<YearOverview>(`/budget/years/${year}`),
+  });
+}

@@ -9,6 +9,7 @@ import {
 } from "./overview/ExpenseListPage";
 import { MonthPage } from "./overview/MonthPage";
 import { ParentPage } from "./overview/ParentPage";
+import { YearPage } from "./overview/YearPage";
 import { PlanPage } from "./plan/PlanPage";
 import { ExpenseDetailPage } from "./transactions/ExpenseDetailPage";
 
@@ -57,6 +58,14 @@ export const budgetModule: ModuleDefinition = {
           path: "expenses/:id",
           element: <ExpenseDetailPage />,
           handle: { title: "Expense" },
+        },
+        {
+          path: "year",
+          handle: { title: "Year" },
+          children: [
+            { index: true, element: <YearPage /> },
+            { path: ":year", element: <YearPage /> },
+          ],
         },
         {
           path: "plan",

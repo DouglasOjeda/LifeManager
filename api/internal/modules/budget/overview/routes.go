@@ -14,3 +14,12 @@ func Routes(svc *Service) chi.Router {
 	r.Get("/{month}", httpx.H(h.month))
 	return r
 }
+
+// YearRoutes returns the /api/v1/budget/years routes (the year view). Like
+// Routes, every role can read.
+func YearRoutes(svc *Service) chi.Router {
+	h := handlers{svc: svc}
+	r := chi.NewRouter()
+	r.Get("/{year}", httpx.H(h.year))
+	return r
+}
