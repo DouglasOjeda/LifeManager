@@ -65,6 +65,10 @@ type ListParams struct {
 	ParentID   uuid.NullUUID
 	AccountID  uuid.NullUUID
 	Kind       store.NullCategoryKind
+	// PlanPeriod keeps only entries whose subcategory is planned that way.
+	// The parent screen's "All" list asks for monthly, since yearly items
+	// are not part of the parent's total.
+	PlanPeriod store.NullPlanPeriod
 	Discounted bool
 	Limit      int
 	Cursor     *Cursor
@@ -115,6 +119,7 @@ func (s *Service) List(ctx context.Context, householdID uuid.UUID, p ListParams)
 		ParentID:       p.ParentID,
 		AccountID:      p.AccountID,
 		Kind:           p.Kind,
+		PlanPeriod:     p.PlanPeriod,
 		DiscountedOnly: p.Discounted,
 		RowLimit:       int32(limit + 1), //nolint:gosec // G115: limit is at most MaxLimit
 	}
@@ -156,6 +161,7 @@ func (s *Service) List(ctx context.Context, householdID uuid.UUID, p ListParams)
 		ParentID:       arg.ParentID,
 		AccountID:      arg.AccountID,
 		Kind:           arg.Kind,
+		PlanPeriod:     arg.PlanPeriod,
 		DiscountedOnly: arg.DiscountedOnly,
 	})
 	if err != nil {

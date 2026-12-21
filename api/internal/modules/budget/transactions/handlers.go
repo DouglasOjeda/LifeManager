@@ -137,6 +137,14 @@ func parseListQuery(q url.Values) (ListParams, error) {
 		fields["kind"] = "must be expense or income"
 	}
 
+	switch pp := store.PlanPeriod(q.Get("plan_period")); pp {
+	case "":
+	case store.PlanPeriodMonthly, store.PlanPeriodYearly:
+		p.PlanPeriod = store.NullPlanPeriod{PlanPeriod: pp, Valid: true}
+	default:
+		fields["plan_period"] = "must be monthly or yearly"
+	}
+
 	if v := q.Get("discounted"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {

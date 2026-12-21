@@ -428,6 +428,21 @@ describe("drill down", () => {
     );
   });
 
+  it("leaves yearly items out of a parent's list, as from its total", async () => {
+    // December's only Transportation entry is the yearly car insurance.
+    setup("/budget/c/transportation/all?month=2026-12");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "All Transportation expenses",
+      }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByText("Nothing logged here this month"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Car Insurance/ })).toBeNull();
+  });
+
   it("lists the month's discounted entries from Discounts saved", async () => {
     const { router, user } = setup("/budget?month=2026-12");
 

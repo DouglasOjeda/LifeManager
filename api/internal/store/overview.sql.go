@@ -75,6 +75,27 @@ func (q *Queries) CategoryActuals(ctx context.Context, arg CategoryActualsParams
 	return items, nil
 }
 
+const countPendingOccurrences = `-- name: CountPendingOccurrences :one
+SELECT count(*) FROM recurring_occurrences
+WHERE household_id = $1
+  AND status = 'pending'
+  AND due_on <= $2::date
+`
+
+type CountPendingOccurrencesParams struct {
+	HouseholdID uuid.UUID   `json:"household_id"`
+	Through     pgtype.Date `json:"through"`
+}
+
+// Recurring occurrences waiting for a confirm that are due on or before
+// through (the month's last day).
+func (q *Queries) CountPendingOccurrences(ctx context.Context, arg CountPendingOccurrencesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingOccurrences, arg.HouseholdID, arg.Through)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const yearlyItemActuals = `-- name: YearlyItemActuals :many
 SELECT t.category_id,
        COALESCE(SUM(-t.amount_cents) FILTER (WHERE t.occurred_on <= $1::date), 0)::bigint AS year_to_date_cents

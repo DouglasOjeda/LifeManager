@@ -16,26 +16,29 @@ import (
 const createTransaction = `-- name: CreateTransaction :one
 INSERT INTO transactions (
   household_id, occurred_on, amount_cents, category_id, account_id,
-  description, notes, original_cents, created_by
+  description, notes, original_cents, created_by, recurring_occurrence_id
 ) VALUES (
   $1, $2, $3, $4, $5,
-  $6, $7, $8, $9
+  $6, $7, $8, $9, $10
 )
 RETURNING id
 `
 
 type CreateTransactionParams struct {
-	HouseholdID   uuid.UUID     `json:"household_id"`
-	OccurredOn    pgtype.Date   `json:"occurred_on"`
-	AmountCents   int64         `json:"amount_cents"`
-	CategoryID    uuid.UUID     `json:"category_id"`
-	AccountID     uuid.UUID     `json:"account_id"`
-	Description   string        `json:"description"`
-	Notes         string        `json:"notes"`
-	OriginalCents pgtype.Int8   `json:"original_cents"`
-	CreatedBy     uuid.NullUUID `json:"created_by"`
+	HouseholdID           uuid.UUID     `json:"household_id"`
+	OccurredOn            pgtype.Date   `json:"occurred_on"`
+	AmountCents           int64         `json:"amount_cents"`
+	CategoryID            uuid.UUID     `json:"category_id"`
+	AccountID             uuid.UUID     `json:"account_id"`
+	Description           string        `json:"description"`
+	Notes                 string        `json:"notes"`
+	OriginalCents         pgtype.Int8   `json:"original_cents"`
+	CreatedBy             uuid.NullUUID `json:"created_by"`
+	RecurringOccurrenceID uuid.NullUUID `json:"recurring_occurrence_id"`
 }
 
+// recurring_occurrence_id is set only for entries a recurring rule adds;
+// created_by is NULL when the app adds one itself (an auto rule).
 func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, createTransaction,
 		arg.HouseholdID,
@@ -47,6 +50,7 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		arg.Notes,
 		arg.OriginalCents,
 		arg.CreatedBy,
+		arg.RecurringOccurrenceID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -118,11 +122,14 @@ const getTransaction = `-- name: GetTransaction :one
 SELECT t.id, t.occurred_on, t.amount_cents, t.description, t.notes, t.original_cents, t.created_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
-       a.id AS account_id, a.name AS account_name, a.type AS account_type
+       a.id AS account_id, a.name AS account_name, a.type AS account_type,
+       r.id AS recurring_rule_id, r.name AS recurring_rule_name
 FROM transactions t
 JOIN categories c ON c.household_id = t.household_id AND c.id = t.category_id
 JOIN categories p ON p.household_id = c.household_id AND p.id = c.parent_id
 JOIN financial_accounts a ON a.household_id = t.household_id AND a.id = t.account_id
+LEFT JOIN recurring_occurrences o ON o.household_id = t.household_id AND o.id = t.recurring_occurrence_id
+LEFT JOIN recurring_rules r ON r.household_id = o.household_id AND r.id = o.rule_id
 WHERE t.id = $1 AND t.household_id = $2
 `
 
@@ -132,29 +139,32 @@ type GetTransactionParams struct {
 }
 
 type GetTransactionRow struct {
-	ID            uuid.UUID            `json:"id"`
-	OccurredOn    pgtype.Date          `json:"occurred_on"`
-	AmountCents   int64                `json:"amount_cents"`
-	Description   string               `json:"description"`
-	Notes         string               `json:"notes"`
-	OriginalCents pgtype.Int8          `json:"original_cents"`
-	CreatedAt     time.Time            `json:"created_at"`
-	CategoryID    uuid.UUID            `json:"category_id"`
-	CategoryName  string               `json:"category_name"`
-	CategoryKind  CategoryKind         `json:"category_kind"`
-	ParentID      uuid.UUID            `json:"parent_id"`
-	ParentName    string               `json:"parent_name"`
-	AccountID     uuid.UUID            `json:"account_id"`
-	AccountName   string               `json:"account_name"`
-	AccountType   FinancialAccountType `json:"account_type"`
+	ID                uuid.UUID            `json:"id"`
+	OccurredOn        pgtype.Date          `json:"occurred_on"`
+	AmountCents       int64                `json:"amount_cents"`
+	Description       string               `json:"description"`
+	Notes             string               `json:"notes"`
+	OriginalCents     pgtype.Int8          `json:"original_cents"`
+	CreatedAt         time.Time            `json:"created_at"`
+	CategoryID        uuid.UUID            `json:"category_id"`
+	CategoryName      string               `json:"category_name"`
+	CategoryKind      CategoryKind         `json:"category_kind"`
+	ParentID          uuid.UUID            `json:"parent_id"`
+	ParentName        string               `json:"parent_name"`
+	AccountID         uuid.UUID            `json:"account_id"`
+	AccountName       string               `json:"account_name"`
+	AccountType       FinancialAccountType `json:"account_type"`
+	RecurringRuleID   uuid.NullUUID        `json:"recurring_rule_id"`
+	RecurringRuleName pgtype.Text          `json:"recurring_rule_name"`
 }
 
 // Every query here filters by household_id, which comes from the session.
 // Joins to categories and accounts match on household_id too, so a row can
 // never pick up another household's names.
 // The detail shape: the entry with its subcategory, parent and account
-// names. ListTransactions selects the same columns in the same order, so
-// its rows convert to this row type.
+// names, and the recurring rule it came from (NULL when none, or when the
+// rule was deleted). ListTransactions selects the same columns in the same
+// order, so its rows convert to this row type.
 func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) (GetTransactionRow, error) {
 	row := q.db.QueryRow(ctx, getTransaction, arg.ID, arg.HouseholdID)
 	var i GetTransactionRow
@@ -174,6 +184,8 @@ func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) 
 		&i.AccountID,
 		&i.AccountName,
 		&i.AccountType,
+		&i.RecurringRuleID,
+		&i.RecurringRuleName,
 	)
 	return i, err
 }
@@ -266,11 +278,14 @@ const listTransactions = `-- name: ListTransactions :many
 SELECT t.id, t.occurred_on, t.amount_cents, t.description, t.notes, t.original_cents, t.created_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
-       a.id AS account_id, a.name AS account_name, a.type AS account_type
+       a.id AS account_id, a.name AS account_name, a.type AS account_type,
+       r.id AS recurring_rule_id, r.name AS recurring_rule_name
 FROM transactions t
 JOIN categories c ON c.household_id = t.household_id AND c.id = t.category_id
 JOIN categories p ON p.household_id = c.household_id AND p.id = c.parent_id
 JOIN financial_accounts a ON a.household_id = t.household_id AND a.id = t.account_id
+LEFT JOIN recurring_occurrences o ON o.household_id = t.household_id AND o.id = t.recurring_occurrence_id
+LEFT JOIN recurring_rules r ON r.household_id = o.household_id AND r.id = o.rule_id
 WHERE t.household_id = $1
   AND ($2::date IS NULL OR t.occurred_on >= $2::date)
   AND ($3::date IS NULL OR t.occurred_on <= $3::date)
@@ -278,12 +293,13 @@ WHERE t.household_id = $1
   AND ($5::uuid IS NULL OR c.parent_id = $5::uuid)
   AND ($6::uuid IS NULL OR t.account_id = $6::uuid)
   AND ($7::category_kind IS NULL OR c.kind = $7::category_kind)
-  AND (NOT $8::boolean OR t.original_cents IS NOT NULL)
-  AND ($9::date IS NULL
+  AND ($8::plan_period IS NULL OR c.plan_period = $8::plan_period)
+  AND (NOT $9::boolean OR t.original_cents IS NOT NULL)
+  AND ($10::date IS NULL
        OR (t.occurred_on, t.created_at, t.id)
-          < ($9::date, $10::timestamptz, $11::uuid))
+          < ($10::date, $11::timestamptz, $12::uuid))
 ORDER BY t.occurred_on DESC, t.created_at DESC, t.id DESC
-LIMIT $12
+LIMIT $13
 `
 
 type ListTransactionsParams struct {
@@ -294,6 +310,7 @@ type ListTransactionsParams struct {
 	ParentID         uuid.NullUUID    `json:"parent_id"`
 	AccountID        uuid.NullUUID    `json:"account_id"`
 	Kind             NullCategoryKind `json:"kind"`
+	PlanPeriod       NullPlanPeriod   `json:"plan_period"`
 	DiscountedOnly   bool             `json:"discounted_only"`
 	CursorOccurredOn pgtype.Date      `json:"cursor_occurred_on"`
 	CursorCreatedAt  *time.Time       `json:"cursor_created_at"`
@@ -302,21 +319,23 @@ type ListTransactionsParams struct {
 }
 
 type ListTransactionsRow struct {
-	ID            uuid.UUID            `json:"id"`
-	OccurredOn    pgtype.Date          `json:"occurred_on"`
-	AmountCents   int64                `json:"amount_cents"`
-	Description   string               `json:"description"`
-	Notes         string               `json:"notes"`
-	OriginalCents pgtype.Int8          `json:"original_cents"`
-	CreatedAt     time.Time            `json:"created_at"`
-	CategoryID    uuid.UUID            `json:"category_id"`
-	CategoryName  string               `json:"category_name"`
-	CategoryKind  CategoryKind         `json:"category_kind"`
-	ParentID      uuid.UUID            `json:"parent_id"`
-	ParentName    string               `json:"parent_name"`
-	AccountID     uuid.UUID            `json:"account_id"`
-	AccountName   string               `json:"account_name"`
-	AccountType   FinancialAccountType `json:"account_type"`
+	ID                uuid.UUID            `json:"id"`
+	OccurredOn        pgtype.Date          `json:"occurred_on"`
+	AmountCents       int64                `json:"amount_cents"`
+	Description       string               `json:"description"`
+	Notes             string               `json:"notes"`
+	OriginalCents     pgtype.Int8          `json:"original_cents"`
+	CreatedAt         time.Time            `json:"created_at"`
+	CategoryID        uuid.UUID            `json:"category_id"`
+	CategoryName      string               `json:"category_name"`
+	CategoryKind      CategoryKind         `json:"category_kind"`
+	ParentID          uuid.UUID            `json:"parent_id"`
+	ParentName        string               `json:"parent_name"`
+	AccountID         uuid.UUID            `json:"account_id"`
+	AccountName       string               `json:"account_name"`
+	AccountType       FinancialAccountType `json:"account_type"`
+	RecurringRuleID   uuid.NullUUID        `json:"recurring_rule_id"`
+	RecurringRuleName pgtype.Text          `json:"recurring_rule_name"`
 }
 
 // Newest first. Every filter is optional (NULL skips it). The cursor is the
@@ -332,6 +351,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 		arg.ParentID,
 		arg.AccountID,
 		arg.Kind,
+		arg.PlanPeriod,
 		arg.DiscountedOnly,
 		arg.CursorOccurredOn,
 		arg.CursorCreatedAt,
@@ -361,6 +381,8 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.AccountID,
 			&i.AccountName,
 			&i.AccountType,
+			&i.RecurringRuleID,
+			&i.RecurringRuleName,
 		); err != nil {
 			return nil, err
 		}
@@ -384,7 +406,8 @@ WHERE t.household_id = $1
   AND ($5::uuid IS NULL OR c.parent_id = $5::uuid)
   AND ($6::uuid IS NULL OR t.account_id = $6::uuid)
   AND ($7::category_kind IS NULL OR c.kind = $7::category_kind)
-  AND (NOT $8::boolean OR t.original_cents IS NOT NULL)
+  AND ($8::plan_period IS NULL OR c.plan_period = $8::plan_period)
+  AND (NOT $9::boolean OR t.original_cents IS NOT NULL)
 `
 
 type SumTransactionsParams struct {
@@ -395,6 +418,7 @@ type SumTransactionsParams struct {
 	ParentID       uuid.NullUUID    `json:"parent_id"`
 	AccountID      uuid.NullUUID    `json:"account_id"`
 	Kind           NullCategoryKind `json:"kind"`
+	PlanPeriod     NullPlanPeriod   `json:"plan_period"`
 	DiscountedOnly bool             `json:"discounted_only"`
 }
 
@@ -418,6 +442,7 @@ func (q *Queries) SumTransactions(ctx context.Context, arg SumTransactionsParams
 		arg.ParentID,
 		arg.AccountID,
 		arg.Kind,
+		arg.PlanPeriod,
 		arg.DiscountedOnly,
 	)
 	var i SumTransactionsRow

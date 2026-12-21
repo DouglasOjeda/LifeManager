@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import type { AccountType } from "@/core/accounts/api";
 import { apiFetch } from "@/core/api/client";
-import type { CategoryKind } from "@/core/categories/api";
+import type { CategoryKind, PlanPeriod } from "@/core/categories/api";
 
 /** An expense or income entry as the API returns it (020). */
 export interface Transaction {
@@ -70,6 +70,11 @@ export interface TransactionFilters {
   parent_id?: string;
   account_id?: string;
   kind?: CategoryKind;
+  /**
+   * Only entries whose subcategory is planned this way. The parent screen's
+   * "All" list asks for monthly: yearly items are not in the parent's total.
+   */
+  plan_period?: PlanPeriod;
   discounted?: boolean;
   limit?: number;
 }

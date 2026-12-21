@@ -144,6 +144,49 @@ func (ns NullHouseholdRole) Value() (driver.Value, error) {
 	return string(ns.HouseholdRole), nil
 }
 
+type OccurrenceStatus string
+
+const (
+	OccurrenceStatusPending   OccurrenceStatus = "pending"
+	OccurrenceStatusConfirmed OccurrenceStatus = "confirmed"
+	OccurrenceStatusSkipped   OccurrenceStatus = "skipped"
+)
+
+func (e *OccurrenceStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = OccurrenceStatus(s)
+	case string:
+		*e = OccurrenceStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for OccurrenceStatus: %T", src)
+	}
+	return nil
+}
+
+type NullOccurrenceStatus struct {
+	OccurrenceStatus OccurrenceStatus `json:"occurrence_status"`
+	Valid            bool             `json:"valid"` // Valid is true if OccurrenceStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullOccurrenceStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.OccurrenceStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.OccurrenceStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullOccurrenceStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.OccurrenceStatus), nil
+}
+
 type PlanPeriod string
 
 const (
@@ -184,6 +227,90 @@ func (ns NullPlanPeriod) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.PlanPeriod), nil
+}
+
+type RecurringCadence string
+
+const (
+	RecurringCadenceMonthly RecurringCadence = "monthly"
+	RecurringCadenceYearly  RecurringCadence = "yearly"
+)
+
+func (e *RecurringCadence) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RecurringCadence(s)
+	case string:
+		*e = RecurringCadence(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RecurringCadence: %T", src)
+	}
+	return nil
+}
+
+type NullRecurringCadence struct {
+	RecurringCadence RecurringCadence `json:"recurring_cadence"`
+	Valid            bool             `json:"valid"` // Valid is true if RecurringCadence is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRecurringCadence) Scan(value interface{}) error {
+	if value == nil {
+		ns.RecurringCadence, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RecurringCadence.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRecurringCadence) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RecurringCadence), nil
+}
+
+type RecurringMode string
+
+const (
+	RecurringModeAuto    RecurringMode = "auto"
+	RecurringModeConfirm RecurringMode = "confirm"
+)
+
+func (e *RecurringMode) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RecurringMode(s)
+	case string:
+		*e = RecurringMode(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RecurringMode: %T", src)
+	}
+	return nil
+}
+
+type NullRecurringMode struct {
+	RecurringMode RecurringMode `json:"recurring_mode"`
+	Valid         bool          `json:"valid"` // Valid is true if RecurringMode is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRecurringMode) Scan(value interface{}) error {
+	if value == nil {
+		ns.RecurringMode, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RecurringMode.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRecurringMode) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RecurringMode), nil
 }
 
 type Category struct {
@@ -235,6 +362,37 @@ type PlanAmount struct {
 	PlannedCents int64       `json:"planned_cents"`
 	CreatedAt    time.Time   `json:"created_at"`
 	UpdatedAt    time.Time   `json:"updated_at"`
+}
+
+type RecurringOccurrence struct {
+	ID            uuid.UUID        `json:"id"`
+	HouseholdID   uuid.UUID        `json:"household_id"`
+	RuleID        uuid.UUID        `json:"rule_id"`
+	DueOn         pgtype.Date      `json:"due_on"`
+	Status        OccurrenceStatus `json:"status"`
+	TransactionID uuid.NullUUID    `json:"transaction_id"`
+	CreatedAt     time.Time        `json:"created_at"`
+	UpdatedAt     time.Time        `json:"updated_at"`
+	ResolvedAt    *time.Time       `json:"resolved_at"`
+}
+
+type RecurringRule struct {
+	ID           uuid.UUID        `json:"id"`
+	HouseholdID  uuid.UUID        `json:"household_id"`
+	Name         string           `json:"name"`
+	AmountCents  int64            `json:"amount_cents"`
+	CategoryID   uuid.UUID        `json:"category_id"`
+	AccountID    uuid.UUID        `json:"account_id"`
+	Cadence      RecurringCadence `json:"cadence"`
+	DayOfMonth   int16            `json:"day_of_month"`
+	MonthOfYear  pgtype.Int2      `json:"month_of_year"`
+	Mode         RecurringMode    `json:"mode"`
+	StartsOn     pgtype.Date      `json:"starts_on"`
+	EndsOn       pgtype.Date      `json:"ends_on"`
+	PausedAt     *time.Time       `json:"paused_at"`
+	ScheduleFrom pgtype.Date      `json:"schedule_from"`
+	CreatedAt    time.Time        `json:"created_at"`
+	UpdatedAt    time.Time        `json:"updated_at"`
 }
 
 type Session struct {

@@ -33,3 +33,11 @@ WHERE t.household_id = sqlc.arg(household_id)
   AND c.plan_period = 'yearly'
   AND t.occurred_on BETWEEN sqlc.arg(year_start)::date AND sqlc.arg(year_end)::date
 GROUP BY t.category_id;
+
+-- name: CountPendingOccurrences :one
+-- Recurring occurrences waiting for a confirm that are due on or before
+-- through (the month's last day).
+SELECT count(*) FROM recurring_occurrences
+WHERE household_id = sqlc.arg(household_id)
+  AND status = 'pending'
+  AND due_on <= sqlc.arg(through)::date;
