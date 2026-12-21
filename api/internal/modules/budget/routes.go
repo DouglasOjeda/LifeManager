@@ -1,5 +1,5 @@
 // Package budget is the budget module: expenses and income, the yearly
-// plan, the month overview, recurring expenses, and later the year view.
+// plan, the month overview, recurring expenses and the year view.
 // It may import core and platform, never another module.
 package budget
 
@@ -37,9 +37,11 @@ func Routes(d Deps) chi.Router {
 	r.Use(auth.RequireAuth)
 	r.Mount("/transactions", transactions.Routes(transactions.NewService(d.Queries, d.Clock)))
 	r.Mount("/plans", plan.Routes(plan.NewService(d.Pool)))
-	// The month screen adds what is due first, so it is right even when
-	// the hourly job has not run yet.
-	r.With(rec.GenerateDueFirst).Mount("/months", overview.Routes(overview.NewService(d.Queries, d.Clock)))
+	// The month and year screens add what is due first, so they are right
+	// even when the hourly job has not run yet.
+	ov := overview.NewService(d.Queries, d.Clock)
+	r.With(rec.GenerateDueFirst).Mount("/months", overview.Routes(ov))
+	r.With(rec.GenerateDueFirst).Mount("/years", overview.YearRoutes(ov))
 	r.Mount("/recurring", recurring.Routes(rec))
 	return r
 }

@@ -75,6 +75,60 @@ func (q *Queries) CategoryActuals(ctx context.Context, arg CategoryActualsParams
 	return items, nil
 }
 
+const categoryMonthActuals = `-- name: CategoryMonthActuals :many
+SELECT t.category_id,
+       EXTRACT(MONTH FROM t.occurred_on)::int AS month,
+       SUM(CASE WHEN c.kind = 'expense' THEN -t.amount_cents ELSE t.amount_cents END)::bigint AS actual_cents,
+       COALESCE(SUM(t.original_cents + t.amount_cents) FILTER (WHERE t.original_cents IS NOT NULL), 0)::bigint AS discount_cents
+FROM transactions t
+JOIN categories c ON c.household_id = t.household_id AND c.id = t.category_id
+WHERE t.household_id = $1
+  AND t.occurred_on BETWEEN $2::date AND $3::date
+GROUP BY t.category_id, EXTRACT(MONTH FROM t.occurred_on)
+`
+
+type CategoryMonthActualsParams struct {
+	HouseholdID uuid.UUID   `json:"household_id"`
+	YearStart   pgtype.Date `json:"year_start"`
+	YearEnd     pgtype.Date `json:"year_end"`
+}
+
+type CategoryMonthActualsRow struct {
+	CategoryID    uuid.UUID `json:"category_id"`
+	Month         int32     `json:"month"`
+	ActualCents   int64     `json:"actual_cents"`
+	DiscountCents int64     `json:"discount_cents"`
+}
+
+// The year view's sibling of CategoryActuals: one row per subcategory and
+// month with entries from year_start to year_end, month 1 to 12 (a row
+// means entries that month). The sums are the same expressions, so every
+// month matches the month screen.
+func (q *Queries) CategoryMonthActuals(ctx context.Context, arg CategoryMonthActualsParams) ([]CategoryMonthActualsRow, error) {
+	rows, err := q.db.Query(ctx, categoryMonthActuals, arg.HouseholdID, arg.YearStart, arg.YearEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CategoryMonthActualsRow{}
+	for rows.Next() {
+		var i CategoryMonthActualsRow
+		if err := rows.Scan(
+			&i.CategoryID,
+			&i.Month,
+			&i.ActualCents,
+			&i.DiscountCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countPendingOccurrences = `-- name: CountPendingOccurrences :one
 SELECT count(*) FROM recurring_occurrences
 WHERE household_id = $1

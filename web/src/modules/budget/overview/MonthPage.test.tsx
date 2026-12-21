@@ -302,14 +302,16 @@ describe("MonthPage", () => {
     expect(categories().querySelector("[data-over]")).toBeNull();
   });
 
-  it("links to the plan for the month's year", async () => {
+  it("links to the plan and the year view for the month's year", async () => {
     setup("/budget?month=2026-12");
 
     const nav = await screen.findByRole("navigation", { name: "Budget pages" });
     expect(
       within(nav).getByRole("link", { name: "Plan" }).getAttribute("href"),
     ).toBe("/budget/plan/2026");
-    expect(within(nav).queryByRole("link", { name: "Year view" })).toBeNull();
+    expect(
+      within(nav).getByRole("link", { name: "Year view" }).getAttribute("href"),
+    ).toBe("/budget/year/2026");
   });
 
   it("says when the month in the URL is not one it can show", async () => {

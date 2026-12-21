@@ -50,7 +50,7 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 025 | [Month screen and drill down UI](025-month-ui.md) | 021, 024 | [x] |
 | 026 | [Recurring expenses API](026-recurring-api.md) | 024 | [x] |
 | 027 | [Recurring expenses UI](027-recurring-ui.md) | 025, 026 | [x] |
-| 028 | [Year view](028-year-view.md) | 025 | [ ] |
+| 028 | [Year view](028-year-view.md) | 025 | [x] |
 | 029 | [Ops hardening: backups, logs, alarms](029-ops-hardening.md) | 019 | [ ] |
 
 013 is independent of the app tickets. Douglas can do it in parallel with 001 to 012 so AWS is ready when the code is.

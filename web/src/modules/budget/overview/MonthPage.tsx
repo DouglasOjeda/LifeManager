@@ -187,7 +187,12 @@ function MonthBody({
         >
           Plan
         </Link>
-        {/* "Year view" goes here when 028 builds it. */}
+        <Link
+          to={budgetPaths.year(year)}
+          className="inline-flex min-h-11 items-center rounded-lg px-2 font-medium text-teal-700 hover:bg-teal-50"
+        >
+          Year view
+        </Link>
       </nav>
     </>
   );

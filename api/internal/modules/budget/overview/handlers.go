@@ -25,3 +25,16 @@ func (h handlers) month(w http.ResponseWriter, r *http.Request) error {
 	httpx.WriteJSON(w, http.StatusOK, m)
 	return nil
 }
+
+func (h handlers) year(w http.ResponseWriter, r *http.Request) error {
+	year, err := ParseYear(chi.URLParam(r, "year"))
+	if err != nil {
+		return err
+	}
+	y, err := h.svc.Year(r.Context(), auth.MustPrincipal(r.Context()).HouseholdID, year)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, y)
+	return nil
+}

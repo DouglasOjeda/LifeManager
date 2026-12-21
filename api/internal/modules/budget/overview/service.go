@@ -261,18 +261,7 @@ func (s *Service) Month(ctx context.Context, householdID uuid.UUID, first time.T
 		yearToDate[r.CategoryID] = r.YearToDateCents
 	}
 
-	// ListCategories puts parents first in sort_order, then subcategories
-	// grouped by parent id (not parent order), each group in sort_order.
-	// Group them under their parent so both lists follow parent order.
-	var parents []store.Category
-	children := map[uuid.UUID][]store.Category{}
-	for _, c := range cats {
-		if c.ParentID.Valid {
-			children[c.ParentID.UUID] = append(children[c.ParentID.UUID], c)
-		} else {
-			parents = append(parents, c)
-		}
-	}
+	parents, children := groupCategories(cats)
 
 	var yearlyPlanned, yearlyIncomePlanned int64
 	for _, p := range parents {
@@ -350,6 +339,24 @@ func (s *Service) Month(ctx context.Context, householdID uuid.UUID, first time.T
 		out.PlanWarning = &PlanWarning{SpendingOverIncomeCents: over}
 	}
 	return out, nil
+}
+
+// groupCategories splits ListCategories into parents and their
+// subcategories. ListCategories puts parents first in sort_order, then
+// subcategories grouped by parent id (not parent order), each group in
+// sort_order. Grouping them under their parent lets both lists follow
+// parent order.
+func groupCategories(cats []store.Category) ([]store.Category, map[uuid.UUID][]store.Category) {
+	var parents []store.Category
+	children := map[uuid.UUID][]store.Category{}
+	for _, c := range cats {
+		if c.ParentID.Valid {
+			children[c.ParentID.UUID] = append(children[c.ParentID.UUID], c)
+		} else {
+			parents = append(parents, c)
+		}
+	}
+	return parents, children
 }
 
 // state places the month that starts on first against today.
