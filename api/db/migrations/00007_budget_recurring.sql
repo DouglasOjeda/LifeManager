@@ -26,6 +26,10 @@ CREATE TABLE recurring_rules (
   starts_on     DATE NOT NULL,
   ends_on       DATE,
   paused_at     TIMESTAMPTZ,
+  -- Set by an edit: the schedule adds nothing before this date, so moving
+  -- the day (or month, or cadence) never adds a second entry to a month or
+  -- year that already has one.
+  schedule_from DATE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK ((cadence = 'yearly') = (month_of_year IS NOT NULL)),

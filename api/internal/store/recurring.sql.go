@@ -97,7 +97,7 @@ func (q *Queries) GetOccurrenceStatus(ctx context.Context, arg GetOccurrenceStat
 const getRecurringRule = `-- name: GetRecurringRule :one
 
 SELECT r.id, r.name, r.amount_cents, r.cadence, r.day_of_month, r.month_of_year, r.mode,
-       r.starts_on, r.ends_on, r.paused_at, r.created_at, r.updated_at,
+       r.starts_on, r.ends_on, r.paused_at, r.schedule_from, r.created_at, r.updated_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
        a.id AS account_id, a.name AS account_name, a.type AS account_type
@@ -124,6 +124,7 @@ type GetRecurringRuleRow struct {
 	StartsOn     pgtype.Date          `json:"starts_on"`
 	EndsOn       pgtype.Date          `json:"ends_on"`
 	PausedAt     *time.Time           `json:"paused_at"`
+	ScheduleFrom pgtype.Date          `json:"schedule_from"`
 	CreatedAt    time.Time            `json:"created_at"`
 	UpdatedAt    time.Time            `json:"updated_at"`
 	CategoryID   uuid.UUID            `json:"category_id"`
@@ -156,6 +157,7 @@ func (q *Queries) GetRecurringRule(ctx context.Context, arg GetRecurringRulePara
 		&i.StartsOn,
 		&i.EndsOn,
 		&i.PausedAt,
+		&i.ScheduleFrom,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CategoryID,
@@ -172,7 +174,7 @@ func (q *Queries) GetRecurringRule(ctx context.Context, arg GetRecurringRulePara
 
 const getRecurringRuleForUpdate = `-- name: GetRecurringRuleForUpdate :one
 SELECT r.id, r.name, r.amount_cents, r.cadence, r.day_of_month, r.month_of_year, r.mode,
-       r.starts_on, r.ends_on, r.paused_at, r.created_at, r.updated_at,
+       r.starts_on, r.ends_on, r.paused_at, r.schedule_from, r.created_at, r.updated_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
        a.id AS account_id, a.name AS account_name, a.type AS account_type
@@ -200,6 +202,7 @@ type GetRecurringRuleForUpdateRow struct {
 	StartsOn     pgtype.Date          `json:"starts_on"`
 	EndsOn       pgtype.Date          `json:"ends_on"`
 	PausedAt     *time.Time           `json:"paused_at"`
+	ScheduleFrom pgtype.Date          `json:"schedule_from"`
 	CreatedAt    time.Time            `json:"created_at"`
 	UpdatedAt    time.Time            `json:"updated_at"`
 	CategoryID   uuid.UUID            `json:"category_id"`
@@ -229,6 +232,7 @@ func (q *Queries) GetRecurringRuleForUpdate(ctx context.Context, arg GetRecurrin
 		&i.StartsOn,
 		&i.EndsOn,
 		&i.PausedAt,
+		&i.ScheduleFrom,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CategoryID,
@@ -435,7 +439,7 @@ func (q *Queries) ListPendingOccurrences(ctx context.Context, householdID uuid.U
 
 const listRecurringRules = `-- name: ListRecurringRules :many
 SELECT r.id, r.name, r.amount_cents, r.cadence, r.day_of_month, r.month_of_year, r.mode,
-       r.starts_on, r.ends_on, r.paused_at, r.created_at, r.updated_at,
+       r.starts_on, r.ends_on, r.paused_at, r.schedule_from, r.created_at, r.updated_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
        a.id AS account_id, a.name AS account_name, a.type AS account_type
@@ -458,6 +462,7 @@ type ListRecurringRulesRow struct {
 	StartsOn     pgtype.Date          `json:"starts_on"`
 	EndsOn       pgtype.Date          `json:"ends_on"`
 	PausedAt     *time.Time           `json:"paused_at"`
+	ScheduleFrom pgtype.Date          `json:"schedule_from"`
 	CreatedAt    time.Time            `json:"created_at"`
 	UpdatedAt    time.Time            `json:"updated_at"`
 	CategoryID   uuid.UUID            `json:"category_id"`
@@ -490,6 +495,7 @@ func (q *Queries) ListRecurringRules(ctx context.Context, householdID uuid.UUID)
 			&i.StartsOn,
 			&i.EndsOn,
 			&i.PausedAt,
+			&i.ScheduleFrom,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CategoryID,
@@ -634,23 +640,25 @@ SET name          = $1,
     mode          = $8,
     starts_on     = $9,
     ends_on       = $10,
+    schedule_from = $11,
     updated_at    = now()
-WHERE id = $11 AND household_id = $12
+WHERE id = $12 AND household_id = $13
 `
 
 type UpdateRecurringRuleParams struct {
-	Name        string           `json:"name"`
-	AmountCents int64            `json:"amount_cents"`
-	CategoryID  uuid.UUID        `json:"category_id"`
-	AccountID   uuid.UUID        `json:"account_id"`
-	Cadence     RecurringCadence `json:"cadence"`
-	DayOfMonth  int16            `json:"day_of_month"`
-	MonthOfYear pgtype.Int2      `json:"month_of_year"`
-	Mode        RecurringMode    `json:"mode"`
-	StartsOn    pgtype.Date      `json:"starts_on"`
-	EndsOn      pgtype.Date      `json:"ends_on"`
-	ID          uuid.UUID        `json:"id"`
-	HouseholdID uuid.UUID        `json:"household_id"`
+	Name         string           `json:"name"`
+	AmountCents  int64            `json:"amount_cents"`
+	CategoryID   uuid.UUID        `json:"category_id"`
+	AccountID    uuid.UUID        `json:"account_id"`
+	Cadence      RecurringCadence `json:"cadence"`
+	DayOfMonth   int16            `json:"day_of_month"`
+	MonthOfYear  pgtype.Int2      `json:"month_of_year"`
+	Mode         RecurringMode    `json:"mode"`
+	StartsOn     pgtype.Date      `json:"starts_on"`
+	EndsOn       pgtype.Date      `json:"ends_on"`
+	ScheduleFrom pgtype.Date      `json:"schedule_from"`
+	ID           uuid.UUID        `json:"id"`
+	HouseholdID  uuid.UUID        `json:"household_id"`
 }
 
 // The service merges the PATCH with the current rule and sends every field.
@@ -666,6 +674,7 @@ func (q *Queries) UpdateRecurringRule(ctx context.Context, arg UpdateRecurringRu
 		arg.Mode,
 		arg.StartsOn,
 		arg.EndsOn,
+		arg.ScheduleFrom,
 		arg.ID,
 		arg.HouseholdID,
 	)

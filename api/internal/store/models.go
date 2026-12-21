@@ -377,21 +377,22 @@ type RecurringOccurrence struct {
 }
 
 type RecurringRule struct {
-	ID          uuid.UUID        `json:"id"`
-	HouseholdID uuid.UUID        `json:"household_id"`
-	Name        string           `json:"name"`
-	AmountCents int64            `json:"amount_cents"`
-	CategoryID  uuid.UUID        `json:"category_id"`
-	AccountID   uuid.UUID        `json:"account_id"`
-	Cadence     RecurringCadence `json:"cadence"`
-	DayOfMonth  int16            `json:"day_of_month"`
-	MonthOfYear pgtype.Int2      `json:"month_of_year"`
-	Mode        RecurringMode    `json:"mode"`
-	StartsOn    pgtype.Date      `json:"starts_on"`
-	EndsOn      pgtype.Date      `json:"ends_on"`
-	PausedAt    *time.Time       `json:"paused_at"`
-	CreatedAt   time.Time        `json:"created_at"`
-	UpdatedAt   time.Time        `json:"updated_at"`
+	ID           uuid.UUID        `json:"id"`
+	HouseholdID  uuid.UUID        `json:"household_id"`
+	Name         string           `json:"name"`
+	AmountCents  int64            `json:"amount_cents"`
+	CategoryID   uuid.UUID        `json:"category_id"`
+	AccountID    uuid.UUID        `json:"account_id"`
+	Cadence      RecurringCadence `json:"cadence"`
+	DayOfMonth   int16            `json:"day_of_month"`
+	MonthOfYear  pgtype.Int2      `json:"month_of_year"`
+	Mode         RecurringMode    `json:"mode"`
+	StartsOn     pgtype.Date      `json:"starts_on"`
+	EndsOn       pgtype.Date      `json:"ends_on"`
+	PausedAt     *time.Time       `json:"paused_at"`
+	ScheduleFrom pgtype.Date      `json:"schedule_from"`
+	CreatedAt    time.Time        `json:"created_at"`
+	UpdatedAt    time.Time        `json:"updated_at"`
 }
 
 type Session struct {

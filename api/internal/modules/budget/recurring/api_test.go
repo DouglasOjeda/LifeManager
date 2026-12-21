@@ -618,7 +618,9 @@ func TestPatch(t *testing.T) {
 		t.Errorf("yearly = %+v", got)
 	}
 	got = decode[recurring.Rule](t, f.send(t, http.MethodPatch, path, `{"cadence":"monthly"}`), http.StatusOK)
-	if got.Cadence != store.RecurringCadenceMonthly || got.MonthOfYear != nil || *got.NextDueOn != "2027-01-15" {
+	// January already has its entry, so the monthly schedule starts in
+	// February.
+	if got.Cadence != store.RecurringCadenceMonthly || got.MonthOfYear != nil || *got.NextDueOn != "2027-02-15" {
 		t.Errorf("monthly again = %+v", got)
 	}
 	wantFields(t, f.send(t, http.MethodPatch, path, `{"month_of_year":3}`), "month_of_year")
@@ -661,6 +663,87 @@ func TestPatch(t *testing.T) {
 
 // Household B can neither see nor touch household A's rules and
 // occurrences, and cannot point a rule at A's category or account.
+// TestEditStartsNextPeriod checks that changing when a rule is due never
+// adds a second entry to a month (or, for a yearly rule, a year) that
+// already has one: the new schedule starts in the next period.
+func TestEditStartsNextPeriod(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	f := newFixture(t, e.srv, store.HouseholdRoleOwner)
+	rentCat := f.cat(t, "housing", "Rent/Mortgage")
+	insurance := f.cat(t, "transportation", "Car Insurance")
+	yearly := func(name string) recurring.Rule {
+		return f.createRule(t, fmt.Sprintf(`{"name":%q,"amount_cents":120000,"category_id":%q,"account_id":%q,"cadence":"yearly","day_of_month":10,"month_of_year":3,"mode":"auto","starts_on":"2026-03-10"}`, name, insurance, f.cash))
+	}
+	rent := f.createRule(t, ruleBody("Rent", 150000, rentCat, f.cash, 1, "auto", "2026-10-01", ""))
+	late := f.createRule(t, ruleBody("Storage", 5000, rentCat, f.cash, 25, "auto", "2026-11-25", ""))
+	car := yearly("Car insurance")
+	boat := yearly("Boat insurance")
+	gym := f.createRule(t, ruleBody("Gym", 4000, rentCat, f.cash, 1, "auto", "2026-12-01", ""))
+	e.clock.setDate(t, "2026-12-20")
+
+	patch := func(r recurring.Rule, body, wantNext string) {
+		t.Helper()
+		got := decode[recurring.Rule](t, f.send(t, http.MethodPatch, "/budget/recurring/"+r.ID.String(), body), http.StatusOK)
+		if got.NextDueOn == nil || *got.NextDueOn != wantNext {
+			t.Errorf("%s after %s: next_due_on = %v, want %s", r.Name, body, got.NextDueOn, wantNext)
+		}
+	}
+	// Rent moves from the 1st to the 15th after December's was added: the
+	// 15th starts in January.
+	patch(rent, `{"day_of_month":15}`, "2027-01-15")
+	// An edit that leaves the day alone keeps that.
+	patch(rent, `{"name":"Rent"}`, "2027-01-15")
+	// Storage moves from the 25th to the 15th before December's was due:
+	// December gets its entry on the 15th, today.
+	patch(late, `{"day_of_month":15}`, "2027-01-15")
+	// A yearly bill paid in March 2026 moves to November: the next is
+	// November 2027.
+	patch(car, `{"month_of_year":11}`, "2027-11-10")
+	// Yearly to monthly: 2026 is paid, so it starts in January.
+	patch(boat, `{"cadence":"monthly"}`, "2027-01-10")
+	// Monthly to yearly in the same month: December is paid, so the next
+	// December 15 is a year away.
+	patch(gym, `{"cadence":"yearly","month_of_year":12,"day_of_month":15}`, "2027-12-15")
+
+	// The job on New Year's Eve adds nothing more.
+	if n, err := e.svc.GenerateDue(t.Context(), f.household, date("2026-12-31")); err != nil || n != 0 {
+		t.Errorf("GenerateDue on December 31 = %d, %v, want 0", n, err)
+	}
+	for _, c := range []struct {
+		rule recurring.Rule
+		want string
+	}{
+		{rent, "2026-10-01 confirmed, 2026-11-01 confirmed, 2026-12-01 confirmed"},
+		{late, "2026-11-25 confirmed, 2026-12-15 confirmed"},
+		{car, "2026-03-10 confirmed"},
+		{boat, "2026-03-10 confirmed"},
+		{gym, "2026-12-01 confirmed"},
+	} {
+		if got := summary(f.occurrences(t, c.rule.ID)); got != c.want {
+			t.Errorf("%s occurrences = %s, want %s", c.rule.Name, got, c.want)
+		}
+	}
+	if n := f.count(t, "SELECT count(*) FROM transactions WHERE household_id = $1 AND description = 'Rent' AND occurred_on >= '2026-12-01'", f.household); n != 1 {
+		t.Errorf("%d December rents, want 1", n)
+	}
+
+	// The new schedules run from there.
+	e.clock.setDate(t, "2027-01-15")
+	f.pendingCount(t, "2027-01")
+	for _, c := range []struct {
+		rule recurring.Rule
+		want string
+	}{
+		{rent, "2026-10-01 confirmed, 2026-11-01 confirmed, 2026-12-01 confirmed, 2027-01-15 confirmed"},
+		{boat, "2026-03-10 confirmed, 2027-01-10 confirmed"},
+	} {
+		if got := summary(f.occurrences(t, c.rule.ID)); got != c.want {
+			t.Errorf("%s occurrences in January = %s, want %s", c.rule.Name, got, c.want)
+		}
+	}
+}
+
 func TestCrossHousehold(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

@@ -12,9 +12,12 @@
 //     MaxCatchUp per run; the next run carries on from there.
 //   - One occurrence per rule and date, enforced by a unique key, so running
 //     generation twice or at the same time adds nothing new.
-//   - Edits apply from the next due date on: entries already added are not
-//     touched. A pending occurrence is confirmed with the rule as it is when
-//     confirmed.
+//   - Edits apply from the next period on: the month (or, for a yearly
+//     rule, the year) after the latest occurrence. So moving the day or
+//     month never adds a second entry to a month or year that has one, and
+//     a yearly rule switched to monthly starts in the next year. Entries
+//     already added are not touched. A pending occurrence is confirmed
+//     with the rule as it is when confirmed.
 //   - Pausing first adds what is due through today, then stops generation.
 //     Resuming marks the due dates missed while paused as skipped, so a
 //     paused subscription does not come back with a pile of charges.
@@ -125,13 +128,43 @@ func scheduleOf(r store.GetRecurringRuleRow) Schedule {
 	return s
 }
 
-// nextFrom is the first date that may still get an occurrence: the day
-// after the latest one, or the start date.
+// nextFrom is the first date that may still get an occurrence: the latest
+// of the start date, the day after the latest occurrence, and the floor an
+// edit set.
 func nextFrom(r store.GetRecurringRuleRow, last pgtype.Date) time.Time {
-	if last.Valid && !last.Time.Before(r.StartsOn.Time) {
-		return last.Time.AddDate(0, 0, 1)
+	from := r.StartsOn.Time
+	if last.Valid && !last.Time.Before(from) {
+		from = last.Time.AddDate(0, 0, 1)
 	}
-	return r.StartsOn.Time
+	if r.ScheduleFrom.Valid && r.ScheduleFrom.Time.After(from) {
+		from = r.ScheduleFrom.Time
+	}
+	return from
+}
+
+// periodAfter is the first day of the month after last's month, or for
+// yearly, January 1 of the year after.
+func periodAfter(last time.Time, cadence store.RecurringCadence) time.Time {
+	if cadence == store.RecurringCadenceYearly {
+		return time.Date(last.Year()+1, time.January, 1, 0, 0, 0, 0, time.UTC)
+	}
+	return time.Date(last.Year(), last.Month()+1, 1, 0, 0, 0, 0, time.UTC)
+}
+
+// scheduleFloor is where an edited rule's schedule may start: the period
+// after the latest occurrence, in the cadence that made it, so the edit
+// never adds a second entry to that month or year. A floor already past
+// the latest occurrence was set by an earlier edit from that same
+// occurrence, back when the rule still had the cadence that made it, so it
+// stays. With no occurrence yet there is nothing to protect.
+func scheduleFloor(cur store.GetRecurringRuleRow, last pgtype.Date) pgtype.Date {
+	switch {
+	case !last.Valid:
+		return cur.ScheduleFrom
+	case cur.ScheduleFrom.Valid && cur.ScheduleFrom.Time.After(last.Time):
+		return cur.ScheduleFrom
+	}
+	return pgDate(periodAfter(last.Time, cur.Cadence))
 }
 
 func ruleFromRow(r store.GetRecurringRuleRow, last pgtype.Date, today time.Time) Rule {
@@ -321,8 +354,9 @@ type UpdateParams struct {
 	ClearEndsOn bool
 }
 
-// Update changes the given fields of a rule. It applies from the next due
-// date on: entries already added stay as they are.
+// Update changes the given fields of a rule. It applies from the period
+// after the latest occurrence (see scheduleFloor): entries already added
+// stay as they are.
 func (s *Service) Update(ctx context.Context, householdID, id uuid.UUID, p UpdateParams) (Rule, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -340,19 +374,24 @@ func (s *Service) Update(ctx context.Context, householdID, id uuid.UUID, p Updat
 		if err != nil {
 			return err
 		}
+		last, err := lastDue(ctx, q, householdID, id)
+		if err != nil {
+			return err
+		}
 		if _, err := q.UpdateRecurringRule(ctx, store.UpdateRecurringRuleParams{
-			ID:          id,
-			HouseholdID: householdID,
-			Name:        r.Name,
-			AmountCents: r.AmountCents,
-			CategoryID:  r.CategoryID,
-			AccountID:   r.AccountID,
-			Cadence:     r.Cadence,
-			DayOfMonth:  ok.day,
-			MonthOfYear: ok.month,
-			Mode:        r.Mode,
-			StartsOn:    ok.startsOn,
-			EndsOn:      ok.endsOn,
+			ID:           id,
+			HouseholdID:  householdID,
+			Name:         r.Name,
+			AmountCents:  r.AmountCents,
+			CategoryID:   r.CategoryID,
+			AccountID:    r.AccountID,
+			Cadence:      r.Cadence,
+			DayOfMonth:   ok.day,
+			MonthOfYear:  ok.month,
+			Mode:         r.Mode,
+			StartsOn:     ok.startsOn,
+			EndsOn:       ok.endsOn,
+			ScheduleFrom: scheduleFloor(row, last),
 		}); err != nil {
 			return fmt.Errorf("updating recurring rule: %w", err)
 		}

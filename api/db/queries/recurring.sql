@@ -7,7 +7,7 @@
 -- GetRecurringRuleForUpdate select the same columns in the same order, so
 -- their rows convert to this row type.
 SELECT r.id, r.name, r.amount_cents, r.cadence, r.day_of_month, r.month_of_year, r.mode,
-       r.starts_on, r.ends_on, r.paused_at, r.created_at, r.updated_at,
+       r.starts_on, r.ends_on, r.paused_at, r.schedule_from, r.created_at, r.updated_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
        a.id AS account_id, a.name AS account_name, a.type AS account_type
@@ -22,7 +22,7 @@ WHERE r.id = sqlc.arg(id) AND r.household_id = sqlc.arg(household_id);
 -- generating its occurrences runs one at a time with pause, resume, edits
 -- and delete.
 SELECT r.id, r.name, r.amount_cents, r.cadence, r.day_of_month, r.month_of_year, r.mode,
-       r.starts_on, r.ends_on, r.paused_at, r.created_at, r.updated_at,
+       r.starts_on, r.ends_on, r.paused_at, r.schedule_from, r.created_at, r.updated_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
        a.id AS account_id, a.name AS account_name, a.type AS account_type
@@ -35,7 +35,7 @@ FOR UPDATE OF r;
 
 -- name: ListRecurringRules :many
 SELECT r.id, r.name, r.amount_cents, r.cadence, r.day_of_month, r.month_of_year, r.mode,
-       r.starts_on, r.ends_on, r.paused_at, r.created_at, r.updated_at,
+       r.starts_on, r.ends_on, r.paused_at, r.schedule_from, r.created_at, r.updated_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
        a.id AS account_id, a.name AS account_name, a.type AS account_type
@@ -69,6 +69,7 @@ SET name          = sqlc.arg(name),
     mode          = sqlc.arg(mode),
     starts_on     = sqlc.arg(starts_on),
     ends_on       = sqlc.narg(ends_on),
+    schedule_from = sqlc.narg(schedule_from),
     updated_at    = now()
 WHERE id = sqlc.arg(id) AND household_id = sqlc.arg(household_id);
 
