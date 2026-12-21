@@ -7,7 +7,6 @@ const roleLabels = {
   viewer: "Viewer (read only)",
 } as const;
 
-// Recurring joins this list in ticket 027.
 const links = [
   {
     to: "/settings/accounts",
@@ -18,6 +17,11 @@ const links = [
     to: "/settings/categories",
     label: "Categories",
     description: "Rename groups, add, move and archive subcategories",
+  },
+  {
+    to: "/settings/recurring",
+    label: "Recurring",
+    description: "Rent, subscriptions and other bills that repeat",
   },
   {
     to: "/budget/plan",

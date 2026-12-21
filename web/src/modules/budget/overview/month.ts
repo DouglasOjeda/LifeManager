@@ -25,6 +25,9 @@ export function useMonthParam(): string | null {
 
 const q = (month: string) => `?month=${month}`;
 
+/** The search param that opens the recurring items to confirm. */
+export const PENDING_PARAM = "confirm";
+
 /** Links between the drill down screens, always for one month. */
 export const budgetPaths = {
   month: (month: string) => `/budget${q(month)}`,
@@ -38,4 +41,7 @@ export const budgetPaths = {
   income: (month: string) => `/budget/income${q(month)}`,
   expense: (id: string) => `/budget/expenses/${encodeURIComponent(id)}`,
   plan: (year: number) => `/budget/plan/${year}`,
+  /** The month screen with the recurring items to confirm open over it. */
+  pendingRecurring: (month: string) =>
+    `/budget${q(month)}&${PENDING_PARAM}=recurring`,
 };

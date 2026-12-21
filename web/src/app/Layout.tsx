@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useMatches } from "react-router";
 import { usePermissions } from "@/core/auth/usePermissions";
+import { HistoryProvider } from "@/core/ui/HistoryProvider";
 import { ToastProvider } from "@/core/ui/Toast";
 import { HomeIcon, SettingsIcon } from "./icons";
 import { modules, type ModuleDefinition } from "./modules";
@@ -61,7 +62,9 @@ export function Layout() {
           </header>
 
           <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">
-            <Outlet />
+            <HistoryProvider>
+              <Outlet />
+            </HistoryProvider>
           </main>
         </div>
 

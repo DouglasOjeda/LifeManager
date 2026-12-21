@@ -34,7 +34,7 @@ describe("SettingsPage", () => {
     expect(screen.getByText("Owner")).toBeTruthy();
   });
 
-  it("links to Accounts, Categories and the Plan", async () => {
+  it("links to Accounts, Categories, Recurring and the Plan", async () => {
     const user = userEvent.setup();
     const { router } = await renderSettings();
     const nav = screen.getByRole("navigation", { name: "Settings" });
@@ -43,6 +43,7 @@ describe("SettingsPage", () => {
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
       "/settings/accounts",
       "/settings/categories",
+      "/settings/recurring",
       "/budget/plan",
     ]);
 
