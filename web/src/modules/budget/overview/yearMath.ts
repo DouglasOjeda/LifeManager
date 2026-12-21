@@ -1,6 +1,8 @@
 // What the year view shows in each cell (DESIGN.md "7. Year view"). All
 // amounts are integer cents.
 
+import type { MonthState } from "./api";
+
 /**
  * How a month's cell is drawn:
  * - future: the month has not started and has no entries; planned only,
@@ -29,50 +31,52 @@ export function cellState(
 }
 
 /**
- * Which of the year's 12 months have not started. `currentIndex` is the
- * API's current_month_index; when it is null the year is not this year,
- * and `thisYear` (the phone's) says whether it is ahead or behind.
+ * Where each of the year's 12 months is against today, as the month
+ * screen's state. `currentIndex` is the API's current_month_index; when it
+ * is null the year is not this year, and `thisYear` (the phone's) says
+ * whether it is ahead or behind.
  */
-export function futureMonths(
+export function monthStates(
   year: number,
   currentIndex: number | null,
   thisYear: number,
-): boolean[] {
-  return Array.from({ length: 12 }, (_, m) =>
-    currentIndex === null ? year > thisYear : m > currentIndex,
-  );
+): MonthState[] {
+  return Array.from({ length: 12 }, (_, m) => {
+    if (currentIndex === null) return year > thisYear ? "future" : "past";
+    if (m < currentIndex) return "past";
+    return m === currentIndex ? "current" : "future";
+  });
 }
 
 /**
- * How a month's result (planned minus actual spending) reads: under plan
- * in green, over in red, and nothing for a month still to come.
+ * How a month's result (planned minus actual spending) reads, the way the
+ * month screen words it (resultLine):
+ * - a finished month is under plan in green, over in red, or on plan;
+ * - this month is what is left, neutral, since it is not saved until the
+ *   month ends; red only once it is already over;
+ * - a month still to come has no result yet, even with entries in it.
  */
-export type ResultTone = "future" | "under" | "over" | "even";
+export type ResultTone = "future" | "left" | "under" | "over" | "even";
 
-export function resultTone(
-  resultCents: number,
-  spendingActual: number,
-  future: boolean,
-): ResultTone {
-  if (future && spendingActual === 0) return "future";
-  if (resultCents > 0) return "under";
+export function resultTone(resultCents: number, state: MonthState): ResultTone {
+  if (state === "future") return "future";
   if (resultCents < 0) return "over";
-  return "even";
+  if (state === "current") return "left";
+  return resultCents > 0 ? "under" : "even";
 }
 
 /**
- * The year's result so far: the months that are not still to come. Planned
- * months ahead would read as money left, which is not a result.
+ * The year's result over its finished months only, or null while none has
+ * finished. The current month's money left and planned months ahead are
+ * not saved yet.
  */
-export function resultSoFar(
+export function resultFinished(
   resultCents: readonly number[],
-  spendingActual: readonly number[],
-  future: readonly boolean[],
-): number {
-  let sum = 0;
-  resultCents.forEach((r, m) => {
-    if (resultTone(r, spendingActual[m] ?? 0, future[m] ?? false) !== "future")
-      sum += r;
+  states: readonly MonthState[],
+): number | null {
+  let sum: number | null = null;
+  states.forEach((state, m) => {
+    if (state === "past") sum = (sum ?? 0) + (resultCents[m] ?? 0);
   });
   return sum;
 }

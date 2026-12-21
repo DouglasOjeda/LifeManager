@@ -68,7 +68,9 @@ const rent = {
   archived: false,
   ...amounts({ 0: 150000, 1: 150000, 2: 150000 }, 150000),
 };
-const spending = amounts({ 0: 180000, 1: 147000, 2: 195000 }, 190000);
+// March is under so far and April (still to come) already has an entry:
+// neither is a result yet.
+const spending = amounts({ 0: 180000, 1: 147000, 2: 150000, 3: 5000 }, 190000);
 
 const year: YearOverview = {
   year: 2026,
@@ -175,9 +177,9 @@ describe("YearPage", () => {
     setup("/budget/year/2026");
     await screen.findByRole("table");
 
-    expect(
-      cell("Spending, Mar: $1,950 of $1,900, over plan").getAttribute("href"),
-    ).toBe("/budget?month=2026-03");
+    expect(cell("Spending, Mar: $1,500 of $1,900").getAttribute("href")).toBe(
+      "/budget?month=2026-03",
+    );
     // More income than planned is not "over".
     expect(cell("Income, Jan: $4,200 of $4,200").getAttribute("href")).toBe(
       "/budget/income?month=2026-01",
@@ -186,10 +188,25 @@ describe("YearPage", () => {
     const t = within(table());
     expect(t.getByText("Result, Jan: $100 under")).toBeTruthy();
     expect(t.getByText("Result, Feb: $430 under")).toBeTruthy();
-    expect(t.getByText("Result, Mar: $50 over")).toBeTruthy();
+    // This month is money left, neutral, not saved yet.
+    const march = t.getByText("Result, Mar: $400 left").parentElement;
+    expect(march?.className).toContain("text-slate-800");
     expect(t.getByText("Result, Apr: not yet")).toBeTruthy();
-    // So far: 100 + 430 - 50, not the planned months ahead.
-    expect(t.getByText("Result, year so far: $480 under")).toBeTruthy();
+    // Finished months only: 100 + 430, not March's 400 left or April.
+    expect(t.getByText("Result, finished months: $530 under")).toBeTruthy();
+  });
+
+  it("shows this month over plan in red, and no total before a month ends", async () => {
+    const over = { ...year, current_month_index: 0 };
+    over.result_cents = [-5000, ...year.result_cents.slice(1)];
+    setup("/budget/year/2026", over);
+    await screen.findByRole("table");
+
+    const t = within(table());
+    const january = t.getByText("Result, Jan: $50 over").parentElement;
+    expect(january?.className).toContain("text-red-700");
+    expect(t.getByText("Result, Feb: not yet")).toBeTruthy();
+    expect(t.getByText("Result, finished months: not yet")).toBeTruthy();
 
     expect(cell("Discounts saved, Mar: $6.88").getAttribute("href")).toBe(
       "/budget/discounts?month=2026-03",

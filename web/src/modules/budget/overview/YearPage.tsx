@@ -13,6 +13,7 @@ import { currentMonth } from "@/lib/dates";
 import { formatDollars } from "@/lib/money";
 import {
   useYearOverview,
+  type MonthState,
   type YearAmounts,
   type YearOverview,
   type YearParent,
@@ -22,8 +23,8 @@ import { FIRST_YEAR, LAST_YEAR, budgetPaths, parseBudgetYear } from "./month";
 import { useYearHasPlan } from "./usePlanned";
 import {
   cellState,
-  futureMonths,
-  resultSoFar,
+  monthStates,
+  resultFinished,
   resultTone,
   shortMonth,
   type ResultTone,
@@ -154,6 +155,8 @@ function YearSwitcher({ year }: { year: number }) {
 interface TableContext {
   y: YearOverview;
   hasPlan: boolean;
+  states: MonthState[];
+  /** states, true where the month is still to come. */
   future: boolean[];
 }
 
@@ -172,10 +175,12 @@ const headClass = (divider = false) => `${borderClass(divider)} align-middle`;
 const currentClass = "bg-teal-50";
 
 function YearTable({ y, hasPlan }: { y: YearOverview; hasPlan: boolean }) {
+  const states = monthStates(y.year, y.current_month_index, thisYear());
   const ctx: TableContext = {
     y,
     hasPlan,
-    future: futureMonths(y.year, y.current_month_index, thisYear()),
+    states,
+    future: states.map((s) => s === "future"),
   };
   const scroller = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLTableCellElement>(null);
@@ -522,6 +527,7 @@ function AmountCell({
 
 const resultClass: Record<ResultTone, string> = {
   future: "text-slate-300",
+  left: "text-slate-800",
   under: "text-teal-700",
   over: "text-red-700",
   even: "text-slate-800",
@@ -529,16 +535,20 @@ const resultClass: Record<ResultTone, string> = {
 
 const resultWord: Record<ResultTone, string> = {
   future: "",
+  left: "left",
   under: "under",
   over: "over",
   even: "on plan",
 };
 
-/** Under or over plan each month, green or red. */
+/**
+ * Under or over plan for each finished month, green or red; this month is
+ * what is left. The total counts finished months only.
+ */
 function ResultRow({ ctx }: { ctx: TableContext }) {
-  const { y, future } = ctx;
-  const total = resultSoFar(y.result_cents, y.spending.actual_cents, future);
-  const totalTone = total > 0 ? "under" : total < 0 ? "over" : "even";
+  const { y, states } = ctx;
+  const total = resultFinished(y.result_cents, states);
+  const allFinished = states.every((s) => s === "past");
   return (
     <tr>
       <RowHeader>Result</RowHeader>
@@ -550,21 +560,15 @@ function ResultRow({ ctx }: { ctx: TableContext }) {
           <ResultCell
             label={`Result, ${shortMonth(m)}`}
             cents={y.result_cents[m] ?? 0}
-            tone={resultTone(
-              y.result_cents[m] ?? 0,
-              y.spending.actual_cents[m] ?? 0,
-              future[m] ?? false,
-            )}
+            tone={resultTone(y.result_cents[m] ?? 0, states[m] ?? "future")}
           />
         </td>
       ))}
       <td className={`${cellClass()} border-l border-l-slate-200`}>
         <ResultCell
-          label={
-            future.some(Boolean) ? "Result, year so far" : "Result, year total"
-          }
-          cents={total}
-          tone={totalTone}
+          label={allFinished ? "Result, year total" : "Result, finished months"}
+          cents={total ?? 0}
+          tone={total === null ? "future" : resultTone(total, "past")}
           strong
         />
       </td>
