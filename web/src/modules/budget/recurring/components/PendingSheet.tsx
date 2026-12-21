@@ -99,29 +99,31 @@ function PendingItem({ item }: { item: PendingOccurrence }) {
     );
   };
 
-  const doConfirm = (changes: ConfirmInput = {}) => {
+  // mutateAsync, not mutate with callbacks: confirming drops this row from
+  // the list at once, and mutate's callbacks never run once the row is
+  // gone. The toast lives in the layout, so it can show after the await.
+  const doConfirm = async (changes: ConfirmInput = {}) => {
     setError(null);
-    confirm.mutate(
-      { id: item.id, ...changes },
-      {
-        onSuccess: (tx) =>
-          toast.show({
-            message: `Confirmed ${item.rule.name} · ${formatCents(tx.display_cents)}`,
-          }),
-        onError: onFailed,
-      },
-    );
+    try {
+      const tx = await confirm.mutateAsync({ id: item.id, ...changes });
+      toast.show({
+        message: `Confirmed ${item.rule.name} · ${formatCents(tx.display_cents)}`,
+      });
+    } catch (err) {
+      onFailed(err);
+    }
   };
 
-  const doSkip = () => {
+  const doSkip = async () => {
     setError(null);
-    skip.mutate(item.id, {
-      onSuccess: () =>
-        toast.show({
-          message: `Skipped ${item.rule.name} for ${formatLongDate(item.due_on)}`,
-        }),
-      onError: onFailed,
-    });
+    try {
+      await skip.mutateAsync(item.id);
+      toast.show({
+        message: `Skipped ${item.rule.name} for ${formatLongDate(item.due_on)}`,
+      });
+    } catch (err) {
+      onFailed(err);
+    }
   };
 
   return (
@@ -146,7 +148,7 @@ function PendingItem({ item }: { item: PendingOccurrence }) {
 
       {canWrite && !editing && (
         <div className="grid grid-cols-3 gap-2">
-          <Button disabled={busy} onClick={() => doConfirm()}>
+          <Button disabled={busy} onClick={() => void doConfirm()}>
             {confirm.isPending ? "Confirming…" : "Confirm"}
           </Button>
           <Button
@@ -156,7 +158,7 @@ function PendingItem({ item }: { item: PendingOccurrence }) {
           >
             Edit
           </Button>
-          <Button variant="ghost" disabled={busy} onClick={doSkip}>
+          <Button variant="ghost" disabled={busy} onClick={() => void doSkip()}>
             {skip.isPending ? "Skipping…" : "Skip"}
           </Button>
         </div>
@@ -165,7 +167,7 @@ function PendingItem({ item }: { item: PendingOccurrence }) {
         <EditAndConfirm
           item={item}
           pending={confirm.isPending}
-          onConfirm={doConfirm}
+          onConfirm={(changes) => void doConfirm(changes)}
           onCancel={() => setEditing(false)}
         />
       )}

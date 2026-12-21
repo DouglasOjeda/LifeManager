@@ -184,6 +184,35 @@ describe("PendingSheet", () => {
     expect(api.transactions).toEqual([]);
   });
 
+  it.each(["Confirm", "Skip"])(
+    "shows the %s toast when the refetch after it is slow",
+    async (action) => {
+      // On a real network the row is gone (dropped from the list at once)
+      // well before the refetches finish.
+      const slowPending = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return jsonResponse(200, { items: api.pending });
+      };
+      const api = stubBudgetApi({
+        pending: [netflixPending],
+        extra: { "GET /budget/recurring/pending": slowPending },
+      });
+      const { user, sheet } = await openPending();
+      await within(sheet).findByText("Netflix");
+
+      await user.click(
+        within(item(sheet, "Netflix")).getByRole("button", { name: action }),
+      );
+      expect(
+        await screen.findByText(
+          action === "Confirm"
+            ? "Confirmed Netflix · $15.49"
+            : "Skipped Netflix for Wed, Dec 2, 2026",
+        ),
+      ).toBeTruthy();
+    },
+  );
+
   it("says when another phone already handled it", async () => {
     stubBudgetApi({
       pending: [netflixPending],
