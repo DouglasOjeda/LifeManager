@@ -145,7 +145,7 @@ export function buildMonthOverview(
 
 /**
  * GET /budget/transactions with its filters (month, category_id,
- * parent_id, discounted, kind), newest first, `pageSize` at a time. The cursor
+ * parent_id, plan_period, discounted, kind), newest first, `pageSize` at a time. The cursor
  * is the offset.
  */
 export function listTransactions(
@@ -160,9 +160,13 @@ export function listTransactions(
   const parentId = params.get("parent_id");
   const discounted = params.get("discounted") === "true";
   const kind = params.get("kind");
+  const planPeriod = params.get("plan_period");
   const offset = Number(params.get("cursor") ?? "0");
   const parentOf = new Map(
     tree.flatMap((p) => p.children.map((c) => [c.id, p.id] as const)),
+  );
+  const periodOf = new Map(
+    tree.flatMap((p) => p.children.map((c) => [c.id, c.plan_period] as const)),
   );
 
   const matching = transactions
@@ -171,6 +175,7 @@ export function listTransactions(
         (!month || t.occurred_on.startsWith(month)) &&
         (!categoryId || t.category.id === categoryId) &&
         (!parentId || parentOf.get(t.category.id) === parentId) &&
+        (!planPeriod || periodOf.get(t.category.id) === planPeriod) &&
         (!discounted || t.original_cents !== null) &&
         (!kind || t.kind === kind),
     )

@@ -18,6 +18,7 @@ import (
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/accounts"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/auth"
 	"github.com/DouglasOjeda/LifeManager/api/internal/core/categories"
+	"github.com/DouglasOjeda/LifeManager/api/internal/modules/budget"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/clock"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/config"
 	"github.com/DouglasOjeda/LifeManager/api/internal/platform/db"
@@ -86,8 +87,10 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 
 	queries := store.New(pool)
 	authSvc := auth.NewService(queries)
-	// Stops when ctx is cancelled on shutdown.
+	clk := clock.NewSystem(cfg.Location)
+	// Both stop when ctx is cancelled on shutdown.
 	go authSvc.RunSessionCleanup(ctx, sessionCleanupInterval)
+	go budget.RunJobs(ctx, budget.Deps{Pool: pool, Queries: queries, Clock: clk})
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
@@ -99,7 +102,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 			Auth:       authSvc,
 			Accounts:   accounts.NewService(queries),
 			Categories: categories.NewService(queries),
-			Clock:      clock.NewSystem(cfg.Location),
+			Clock:      clk,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

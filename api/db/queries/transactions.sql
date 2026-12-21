@@ -4,16 +4,20 @@
 
 -- name: GetTransaction :one
 -- The detail shape: the entry with its subcategory, parent and account
--- names. ListTransactions selects the same columns in the same order, so
--- its rows convert to this row type.
+-- names, and the recurring rule it came from (NULL when none, or when the
+-- rule was deleted). ListTransactions selects the same columns in the same
+-- order, so its rows convert to this row type.
 SELECT t.id, t.occurred_on, t.amount_cents, t.description, t.notes, t.original_cents, t.created_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
-       a.id AS account_id, a.name AS account_name, a.type AS account_type
+       a.id AS account_id, a.name AS account_name, a.type AS account_type,
+       r.id AS recurring_rule_id, r.name AS recurring_rule_name
 FROM transactions t
 JOIN categories c ON c.household_id = t.household_id AND c.id = t.category_id
 JOIN categories p ON p.household_id = c.household_id AND p.id = c.parent_id
 JOIN financial_accounts a ON a.household_id = t.household_id AND a.id = t.account_id
+LEFT JOIN recurring_occurrences o ON o.household_id = t.household_id AND o.id = t.recurring_occurrence_id
+LEFT JOIN recurring_rules r ON r.household_id = o.household_id AND r.id = o.rule_id
 WHERE t.id = sqlc.arg(id) AND t.household_id = sqlc.arg(household_id);
 
 -- name: ListTransactions :many
@@ -24,11 +28,14 @@ WHERE t.id = sqlc.arg(id) AND t.household_id = sqlc.arg(household_id);
 SELECT t.id, t.occurred_on, t.amount_cents, t.description, t.notes, t.original_cents, t.created_at,
        c.id AS category_id, c.name AS category_name, c.kind AS category_kind,
        p.id AS parent_id, p.name AS parent_name,
-       a.id AS account_id, a.name AS account_name, a.type AS account_type
+       a.id AS account_id, a.name AS account_name, a.type AS account_type,
+       r.id AS recurring_rule_id, r.name AS recurring_rule_name
 FROM transactions t
 JOIN categories c ON c.household_id = t.household_id AND c.id = t.category_id
 JOIN categories p ON p.household_id = c.household_id AND p.id = c.parent_id
 JOIN financial_accounts a ON a.household_id = t.household_id AND a.id = t.account_id
+LEFT JOIN recurring_occurrences o ON o.household_id = t.household_id AND o.id = t.recurring_occurrence_id
+LEFT JOIN recurring_rules r ON r.household_id = o.household_id AND r.id = o.rule_id
 WHERE t.household_id = sqlc.arg(household_id)
   AND (sqlc.narg(from_date)::date IS NULL OR t.occurred_on >= sqlc.narg(from_date)::date)
   AND (sqlc.narg(to_date)::date IS NULL OR t.occurred_on <= sqlc.narg(to_date)::date)
@@ -36,6 +43,7 @@ WHERE t.household_id = sqlc.arg(household_id)
   AND (sqlc.narg(parent_id)::uuid IS NULL OR c.parent_id = sqlc.narg(parent_id)::uuid)
   AND (sqlc.narg(account_id)::uuid IS NULL OR t.account_id = sqlc.narg(account_id)::uuid)
   AND (sqlc.narg(kind)::category_kind IS NULL OR c.kind = sqlc.narg(kind)::category_kind)
+  AND (sqlc.narg(plan_period)::plan_period IS NULL OR c.plan_period = sqlc.narg(plan_period)::plan_period)
   AND (NOT sqlc.arg(discounted_only)::boolean OR t.original_cents IS NOT NULL)
   AND (sqlc.narg(cursor_occurred_on)::date IS NULL
        OR (t.occurred_on, t.created_at, t.id)
@@ -61,15 +69,18 @@ WHERE t.household_id = sqlc.arg(household_id)
   AND (sqlc.narg(parent_id)::uuid IS NULL OR c.parent_id = sqlc.narg(parent_id)::uuid)
   AND (sqlc.narg(account_id)::uuid IS NULL OR t.account_id = sqlc.narg(account_id)::uuid)
   AND (sqlc.narg(kind)::category_kind IS NULL OR c.kind = sqlc.narg(kind)::category_kind)
+  AND (sqlc.narg(plan_period)::plan_period IS NULL OR c.plan_period = sqlc.narg(plan_period)::plan_period)
   AND (NOT sqlc.arg(discounted_only)::boolean OR t.original_cents IS NOT NULL);
 
 -- name: CreateTransaction :one
+-- recurring_occurrence_id is set only for entries a recurring rule adds;
+-- created_by is NULL when the app adds one itself (an auto rule).
 INSERT INTO transactions (
   household_id, occurred_on, amount_cents, category_id, account_id,
-  description, notes, original_cents, created_by
+  description, notes, original_cents, created_by, recurring_occurrence_id
 ) VALUES (
   sqlc.arg(household_id), sqlc.arg(occurred_on), sqlc.arg(amount_cents), sqlc.arg(category_id), sqlc.arg(account_id),
-  sqlc.arg(description), sqlc.arg(notes), sqlc.narg(original_cents), sqlc.arg(created_by)
+  sqlc.arg(description), sqlc.arg(notes), sqlc.narg(original_cents), sqlc.arg(created_by), sqlc.narg(recurring_occurrence_id)
 )
 RETURNING id;
 

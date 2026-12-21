@@ -50,8 +50,8 @@ type AccountRef struct {
 	Type store.FinancialAccountType `json:"type"`
 }
 
-// RecurringRef is the recurring rule an entry came from. It stays nil until
-// ticket 026 adds recurring rules.
+// RecurringRef is the recurring rule an entry came from. It is nil for
+// entries added by hand, and once the rule is deleted.
 type RecurringRef struct {
 	RuleID uuid.UUID `json:"rule_id"`
 	Name   string    `json:"name"`
@@ -101,6 +101,9 @@ func fromRow(r store.GetTransactionRow) Transaction {
 		},
 		CreatedAt: r.CreatedAt,
 	}
+	if r.RecurringRuleID.Valid {
+		t.Recurring = &RecurringRef{RuleID: r.RecurringRuleID.UUID, Name: r.RecurringRuleName.String}
+	}
 	if r.OriginalCents.Valid {
 		original := r.OriginalCents.Int64
 		discount := original - t.DisplayCents
@@ -123,9 +126,9 @@ func isRefund(kind store.CategoryKind, amountCents int64) bool {
 	return kind == store.CategoryKindExpense && amountCents > 0
 }
 
-// signed returns the amount to store: expenses are negative, income and
+// Signed returns the amount to store: expenses are negative, income and
 // refunds positive.
-func signed(kind store.CategoryKind, refund bool, displayCents int64) int64 {
+func Signed(kind store.CategoryKind, refund bool, displayCents int64) int64 {
 	if kind == store.CategoryKindExpense && !refund {
 		return -displayCents
 	}
@@ -341,13 +344,13 @@ func (s *Service) check(ctx context.Context, householdID uuid.UUID, e *entry, cu
 	var out checked
 	fields := map[string]string{}
 
-	date, ok := s.checkDate(e.occurredOn, cur == nil || e.dateSent, fields)
+	date, ok := CheckDate("occurred_on", e.occurredOn, clock.Today(s.clock), cur == nil || e.dateSent, fields)
 	if ok {
 		out.occurredOn = pgtype.Date{Time: date, Valid: true}
 	}
-	checkAmount("amount_cents", e.amountCents, fields)
-	e.description = checkText("description", e.description, MaxDescriptionLen, fields)
-	e.notes = checkText("notes", e.notes, MaxNotesLen, fields)
+	CheckAmount("amount_cents", e.amountCents, fields)
+	e.description = CheckText("description", e.description, MaxDescriptionLen, fields)
+	e.notes = CheckText("notes", e.notes, MaxNotesLen, fields)
 
 	// kind stays "" when the category is not valid, which skips the checks
 	// below that depend on it.
@@ -355,14 +358,14 @@ func (s *Service) check(ctx context.Context, householdID uuid.UUID, e *entry, cu
 	if cur != nil && e.categoryID == cur.CategoryID {
 		kind = cur.CategoryKind
 	} else {
-		k, err := s.checkCategory(ctx, householdID, e.categoryID, fields)
+		k, err := CheckCategory(ctx, s.q, householdID, e.categoryID, fields)
 		if err != nil {
 			return checked{}, err
 		}
 		kind = k
 	}
 	if cur == nil || e.accountID != cur.AccountID {
-		if err := s.checkAccount(ctx, householdID, e.accountID, fields); err != nil {
+		if err := CheckAccount(ctx, s.q, householdID, e.accountID, fields); err != nil {
 			return checked{}, err
 		}
 	}
@@ -377,7 +380,7 @@ func (s *Service) check(ctx context.Context, householdID uuid.UUID, e *entry, cu
 			fields["original_cents"] = "only expenses can have an original price"
 		case e.isRefund:
 			fields["original_cents"] = "a refund cannot have an original price"
-		case !checkAmount("original_cents", o, fields) && fields["amount_cents"] == "" && o <= e.amountCents:
+		case !CheckAmount("original_cents", o, fields) && fields["amount_cents"] == "" && o <= e.amountCents:
 			fields["original_cents"] = "must be greater than the amount paid"
 		}
 		out.originalCents = pgtype.Int8{Int64: o, Valid: true}
@@ -386,37 +389,38 @@ func (s *Service) check(ctx context.Context, householdID uuid.UUID, e *entry, cu
 	if len(fields) > 0 {
 		return checked{}, httpx.ValidationError{Message: "some fields are not valid", Fields: fields}
 	}
-	out.amountCents = signed(kind, e.isRefund, e.amountCents)
+	out.amountCents = Signed(kind, e.isRefund, e.amountCents)
 	return out, nil
 }
 
-// checkDate parses s as YYYY-MM-DD. With inRange it also checks the date is
-// at most MaxFutureYears ahead of today and MaxPastYears behind it.
-func (s *Service) checkDate(v string, inRange bool, fields map[string]string) (time.Time, bool) {
+// CheckDate parses v as YYYY-MM-DD, recording problems in fields under
+// name. With inRange it also checks the date is at most MaxFutureYears
+// ahead of today and MaxPastYears behind it. The recurring package checks
+// its dates with it too.
+func CheckDate(name, v string, today time.Time, inRange bool, fields map[string]string) (time.Time, bool) {
 	if v == "" {
-		fields["occurred_on"] = "required"
+		fields[name] = "required"
 		return time.Time{}, false
 	}
 	d, err := time.Parse(time.DateOnly, v)
 	if err != nil {
-		fields["occurred_on"] = "must be a date like 2026-12-03"
+		fields[name] = "must be a date like 2026-12-03"
 		return time.Time{}, false
 	}
 	if inRange {
-		today := clock.Today(s.clock)
 		switch {
 		case d.After(today.AddDate(MaxFutureYears, 0, 0)):
-			fields["occurred_on"] = fmt.Sprintf("must be at most %d year in the future", MaxFutureYears)
+			fields[name] = fmt.Sprintf("must be at most %d year in the future", MaxFutureYears)
 		case d.Before(today.AddDate(-MaxPastYears, 0, 0)):
-			fields["occurred_on"] = fmt.Sprintf("must be at most %d years in the past", MaxPastYears)
+			fields[name] = fmt.Sprintf("must be at most %d years in the past", MaxPastYears)
 		}
 	}
 	return d, true
 }
 
-// checkAmount records a problem with a positive cents field and reports
+// CheckAmount records a problem with a positive cents field and reports
 // whether there was one.
-func checkAmount(name string, cents int64, fields map[string]string) bool {
+func CheckAmount(name string, cents int64, fields map[string]string) bool {
 	switch {
 	case cents <= 0:
 		fields[name] = "must be a positive number of cents"
@@ -428,7 +432,9 @@ func checkAmount(name string, cents int64, fields map[string]string) bool {
 	return true
 }
 
-func checkText(name, v string, maxLen int, fields map[string]string) string {
+// CheckText trims v and records a problem when it is longer than maxLen
+// characters.
+func CheckText(name, v string, maxLen int, fields map[string]string) string {
 	v = strings.TrimSpace(v)
 	if utf8.RuneCountInString(v) > maxLen {
 		fields[name] = fmt.Sprintf("must be at most %d characters", maxLen)
@@ -436,16 +442,17 @@ func checkText(name, v string, maxLen int, fields map[string]string) string {
 	return v
 }
 
-// checkCategory loads the subcategory an entry should use and returns its
-// kind. A missing row (another household's id), a parent or an archived
-// subcategory is recorded in fields: a 400, never a 404, since the id came
-// from the body. Only database failures are returned as errors.
-func (s *Service) checkCategory(ctx context.Context, householdID, id uuid.UUID, fields map[string]string) (store.CategoryKind, error) {
+// CheckCategory loads the subcategory an entry (or a recurring rule) should
+// use and returns its kind. A missing row (another household's id), a
+// parent or an archived subcategory is recorded in fields: a 400, never a
+// 404, since the id came from the body. Only database failures are
+// returned as errors.
+func CheckCategory(ctx context.Context, q *store.Queries, householdID, id uuid.UUID, fields map[string]string) (store.CategoryKind, error) {
 	if id == uuid.Nil {
 		fields["category_id"] = "required"
 		return "", nil
 	}
-	c, err := s.q.GetCategory(ctx, store.GetCategoryParams{ID: id, HouseholdID: householdID})
+	c, err := q.GetCategory(ctx, store.GetCategoryParams{ID: id, HouseholdID: householdID})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		fields["category_id"] = "no such category"
@@ -461,13 +468,13 @@ func (s *Service) checkCategory(ctx context.Context, householdID, id uuid.UUID, 
 	return "", nil
 }
 
-// checkAccount is checkCategory for the account.
-func (s *Service) checkAccount(ctx context.Context, householdID, id uuid.UUID, fields map[string]string) error {
+// CheckAccount is CheckCategory for the account.
+func CheckAccount(ctx context.Context, q *store.Queries, householdID, id uuid.UUID, fields map[string]string) error {
 	if id == uuid.Nil {
 		fields["account_id"] = "required"
 		return nil
 	}
-	a, err := s.q.GetFinancialAccount(ctx, store.GetFinancialAccountParams{ID: id, HouseholdID: householdID})
+	a, err := q.GetFinancialAccount(ctx, store.GetFinancialAccountParams{ID: id, HouseholdID: householdID})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		fields["account_id"] = "no such account"

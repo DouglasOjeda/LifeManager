@@ -427,3 +427,63 @@ func TestHouseholdIsolation(t *testing.T) {
 		t.Errorf("A spending %+v income %+v, want only its own", am.Spending, am.Income)
 	}
 }
+
+// The parent screen's "All" list asks for plan_period=monthly, so a yearly
+// item paid this month (car insurance under Transportation) stays out of
+// it, the same as it stays out of the parent's total and counts. Without
+// the filter the list would show it and its total would not match.
+func TestParentListMatchesParent(t *testing.T) {
+	t.Parallel()
+	srv := newServer(t)
+	f := newFixture(t, srv, store.HouseholdRoleOwner)
+	gas := f.cat(t, "transportation", "Gas")
+	parking := f.cat(t, "transportation", "Parking/Tolls")
+	carInsurance := f.cat(t, "transportation", "Car Insurance")
+	f.insert(t, gas, "2026-12-02", -4000, 0)
+	f.insert(t, gas, "2026-12-09", -3500, 0)
+	f.insert(t, parking, "2026-12-03", -800, 0)
+	f.insert(t, carInsurance, "2026-12-05", -60000, 0)
+
+	m := f.month(t, "2026-12")
+	parent := findParent(t, m, "transportation")
+	var count int64
+	for _, c := range parent.Categories {
+		count += c.Count
+	}
+	if parent.ActualCents != 8300 || count != 3 {
+		t.Fatalf("transportation = %d over %d entries, want 8300 over 3", parent.ActualCents, count)
+	}
+
+	type list struct {
+		Items []struct {
+			Category struct {
+				ID string `json:"id"`
+			} `json:"category"`
+		} `json:"items"`
+		TotalDisplayCents int64 `json:"total_display_cents"`
+	}
+	path := fmt.Sprintf("/budget/transactions?month=2026-12&parent_id=%s", parent.ID)
+	all := decode[list](t, f.send(t, http.MethodGet, path+"&plan_period=monthly", ""), http.StatusOK)
+	if all.TotalDisplayCents != parent.ActualCents || int64(len(all.Items)) != count {
+		t.Errorf("monthly list = %d over %d entries, want the parent's %d over %d", all.TotalDisplayCents, len(all.Items), parent.ActualCents, count)
+	}
+	for _, it := range all.Items {
+		if it.Category.ID == carInsurance.String() {
+			t.Error("monthly list includes the yearly car insurance")
+		}
+	}
+
+	// The yearly filter is the other half, and no filter is both.
+	yearly := decode[list](t, f.send(t, http.MethodGet, path+"&plan_period=yearly", ""), http.StatusOK)
+	if yearly.TotalDisplayCents != 60000 || len(yearly.Items) != 1 {
+		t.Errorf("yearly list = %+v, want the car insurance", yearly)
+	}
+	if y, ok := findYearly(m, carInsurance); !ok || y.ActualThisMonthCents != yearly.TotalDisplayCents {
+		t.Errorf("yearly item = %+v, want this month's %d", y, yearly.TotalDisplayCents)
+	}
+	both := decode[list](t, f.send(t, http.MethodGet, path, ""), http.StatusOK)
+	if both.TotalDisplayCents != 68300 || len(both.Items) != 4 {
+		t.Errorf("unfiltered list = %d over %d entries, want 68300 over 4", both.TotalDisplayCents, len(both.Items))
+	}
+	wantError(t, f.send(t, http.MethodGet, path+"&plan_period=weekly", ""), http.StatusBadRequest, "validation_failed")
+}

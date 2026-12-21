@@ -122,7 +122,7 @@ Rules:
 
 **Household foreign keys.** Tables that only control access (`household_members`, `sessions`) use `ON DELETE CASCADE` on `household_id`. Tables that hold user data (accounts, categories, transactions, plans, recurring) do not, so deleting a household fails instead of silently wiping financial history.
 
-**Same household references.** A user data row that points at another user data row (a transaction at its category and account, a plan at its subcategory) uses a composite foreign key, `FOREIGN KEY (household_id, category_id) REFERENCES categories(household_id, id)`, so the database itself refuses a reference into another household. The target table needs `UNIQUE (household_id, id)`; `categories` and `financial_accounts` have it.
+**Same household references.** A user data row that points at another user data row (a transaction at its category and account, a plan at its subcategory) uses a composite foreign key, `FOREIGN KEY (household_id, category_id) REFERENCES categories(household_id, id)`, so the database itself refuses a reference into another household. The target table needs `UNIQUE (household_id, id)`; `categories`, `financial_accounts`, `transactions`, `recurring_rules` and `recurring_occurrences` have it. When such a key uses `ON DELETE SET NULL`, give it the column list (`ON DELETE SET NULL (transaction_id)`) so Postgres does not also try to null `household_id`.
 
 ## Households and roles
 

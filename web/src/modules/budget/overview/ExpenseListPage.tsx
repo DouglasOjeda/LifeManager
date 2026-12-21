@@ -45,7 +45,9 @@ export function ParentExpensesPage() {
   return (
     <ExpenseList
       month={month}
-      filters={{ month, parent_id: parentId }}
+      // Yearly items are not part of the parent's total or counts, so they
+      // stay out of its list too.
+      filters={{ month, parent_id: parentId, plan_period: "monthly" }}
       back={{
         to: budgetPaths.parent(parentId, month),
         label: names.parent ?? "Back",

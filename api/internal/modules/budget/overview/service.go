@@ -79,7 +79,8 @@ type Month struct {
 	Result      Result       `json:"result"`
 	Discounts   Discounts    `json:"discounts"`
 	PlanWarning *PlanWarning `json:"plan_warning"`
-	// PendingRecurringCount is always 0 until recurring rules exist (026).
+	// PendingRecurringCount is how many recurring occurrences wait for a
+	// confirm, due on or before the month's last day.
 	PendingRecurringCount int64        `json:"pending_recurring_count"`
 	Parents               []Parent     `json:"parents"`
 	YearlyItems           []YearlyItem `json:"yearly_items"`
@@ -186,9 +187,10 @@ type sums struct {
 // Month returns the overview of the month that starts on first (the first
 // day of the month, midnight UTC, as ParseMonth returns it).
 //
-// It runs four queries whatever the size of the household: the categories,
-// the year's plan rows, the month's sums per subcategory and the year's
-// sums per yearly item. The tree is put together here.
+// It runs five queries whatever the size of the household: the categories,
+// the year's plan rows, the month's sums per subcategory, the year's sums
+// per yearly item and the pending recurring count. The tree is put
+// together here.
 func (s *Service) Month(ctx context.Context, householdID uuid.UUID, first time.Time) (Month, error) {
 	year, month := first.Year(), first.Month()
 	last := first.AddDate(0, 1, -1)
@@ -221,6 +223,13 @@ func (s *Service) Month(ctx context.Context, householdID uuid.UUID, first time.T
 	if err != nil {
 		return Month{}, fmt.Errorf("summing yearly items: %w", err)
 	}
+	pending, err := s.q.CountPendingOccurrences(ctx, store.CountPendingOccurrencesParams{
+		HouseholdID: householdID,
+		Through:     date(last),
+	})
+	if err != nil {
+		return Month{}, fmt.Errorf("counting pending recurring: %w", err)
+	}
 
 	// Plan rows of both shapes; each subcategory reads the one its period
 	// says.
@@ -236,10 +245,11 @@ func (s *Service) Month(ctx context.Context, householdID uuid.UUID, first time.T
 	}
 	monthSums := map[uuid.UUID]sums{}
 	out := Month{
-		Month:       first.Format("2006-01"),
-		State:       s.state(first),
-		Parents:     []Parent{},
-		YearlyItems: []YearlyItem{},
+		Month:                 first.Format("2006-01"),
+		State:                 s.state(first),
+		Parents:               []Parent{},
+		PendingRecurringCount: pending,
+		YearlyItems:           []YearlyItem{},
 	}
 	for _, r := range actualRows {
 		monthSums[r.CategoryID] = sums{actual: r.ActualCents, count: r.EntryCount}
