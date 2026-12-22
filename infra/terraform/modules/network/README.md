@@ -15,8 +15,9 @@ VPC 10.20.0.0/16
 │   ├── public  10.20.1.0/24   ── route 0.0.0.0/0 → internet gateway   (spare)
 │   └── private 10.20.11.0/24  ── local only                           (RDS standby slot)
 │
-├── security group "app":  in 443, 80 from anywhere. Out: everything.
-└── security group "db":   in 5432 from "app" only. Out: nothing.
+├── security group "app":  in 443 from CloudFront only, 80 from anywhere. Out: everything.
+├── security group "db":   in 5432 from "app" only. Out: nothing.
+└── default security group: no rules (allows nothing).
 ```
 
 The AZs are the first two available in the region, so the letters may differ from the picture.
@@ -43,11 +44,15 @@ The AZs are the first two available in the region, so the letters may differ fro
 
 When Terraform creates a security group it removes the "allow all outbound" rule AWS adds by default, so each group allows exactly what this module writes and nothing more.
 
+**Managed prefix list.** A named list of IP ranges a rule can point at instead of one CIDR. AWS keeps `com.amazonaws.global.cloudfront.origin-facing` up to date with the addresses CloudFront uses to reach origins, so the `app` group accepts 443 from CloudFront and nobody else. A prefix list counts as its maximum size (about 55 entries) toward the limit of 60 inbound rules per group, so the `app` group has room for only a few more rules. The `X-Origin-Verify` header is still checked by the app as a second layer. A side effect: `curl https://api.<domain>` from a laptop now times out. Go through `https://app.<domain>/api/...` instead. deploy.sh's health check talks to the container inside the server and is not affected.
+
+**Default security group.** Every VPC comes with one that allows all traffic between its members. Nothing uses it, but anything launched without a group would land in it. Terraform adopts it (`aws_default_security_group`) with no rules, which removes them all.
+
 ## The rules
 
 | Group | Direction | Port | From / to | Why |
 | --- | --- | --- | --- | --- |
-| `app` | in | 443 | `0.0.0.0/0`, `::/0` | HTTPS, the app itself (via CloudFront) |
+| `app` | in | 443 | prefix list `com.amazonaws.global.cloudfront.origin-facing` | HTTPS, the app itself, from CloudFront only (ticket 029) |
 | `app` | in | 80 | `0.0.0.0/0`, `::/0` | Let's Encrypt HTTP challenge and Caddy's redirect to 443 |
 | `app` | out | all | `0.0.0.0/0`, `::/0` | Pull images from ECR, read Secrets Manager, talk to SSM, reach the DB |
 | `db` | in | 5432 | security group `app` | Only the app server can reach Postgres |

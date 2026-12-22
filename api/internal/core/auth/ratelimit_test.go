@@ -136,3 +136,40 @@ func TestHashSlots(t *testing.T) { //nolint:paralleltest // fills hashSlots
 		t.Fatal("hash did not run after a slot freed up")
 	}
 }
+
+func TestIPLimitKey(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		ip, want string
+	}{
+		{"203.0.113.7", "ip:203.0.113.7"},
+		{"::ffff:203.0.113.7", "ip:203.0.113.7"},
+		{"2001:db8:1:2:aaaa:bbbb:cccc:dddd", "ip:2001:db8:1:2::/64"},
+		{"2001:db8:1:2::1", "ip:2001:db8:1:2::/64"},
+		{"2001:db8:1:3::1", "ip:2001:db8:1:3::/64"},
+		{"fe80::1%en0", "ip:fe80::/64"},
+		{"", "ip:"},
+		{"not an ip", "ip:not an ip"},
+	}
+	for _, tt := range tests {
+		if got := ipLimitKey(tt.ip); got != tt.want {
+			t.Errorf("ipLimitKey(%q) = %q, want %q", tt.ip, got, tt.want)
+		}
+	}
+
+	// Two addresses in one /64 share a bucket; IPv4 addresses do not.
+	clock := &fakeClock{t: time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)}
+	l := newLimiter(1, 15*time.Minute, clock.now)
+	if !l.reserve(ipLimitKey("2001:db8:1:2::1"), "email:a") {
+		t.Fatal("first attempt refused")
+	}
+	if l.reserve(ipLimitKey("2001:db8:1:2::2"), "email:b") {
+		t.Error("another address in the same /64 got its own bucket")
+	}
+	if !l.reserve(ipLimitKey("203.0.113.1"), "email:c") {
+		t.Fatal("first IPv4 attempt refused")
+	}
+	if !l.reserve(ipLimitKey("203.0.113.2"), "email:d") {
+		t.Error("a neighboring IPv4 address shares a bucket")
+	}
+}

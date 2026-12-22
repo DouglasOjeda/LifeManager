@@ -158,9 +158,11 @@ resource "aws_instance" "app" {
   # No key_name: there is no SSH key. Shell access is SSM only.
 
   user_data = templatefile("${path.module}/templates/user_data.sh.tftpl", {
-    api_domain = local.api_domain
-    image_repo = aws_ecr_repository.api.repository_url
-    deploy_sh  = file("${path.module}/templates/deploy.sh")
+    api_domain     = local.api_domain
+    image_repo     = aws_ecr_repository.api.repository_url
+    deploy_sh      = base64gzip(file("${path.module}/templates/deploy.sh"))
+    backup_sh      = base64gzip(file("${path.module}/templates/backup.sh"))
+    host_config_sh = base64gzip(file("${path.module}/templates/host-config.sh"))
   })
 
   # The AMI id changes whenever AWS publishes a new image, and user data

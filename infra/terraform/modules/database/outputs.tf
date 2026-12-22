@@ -1,3 +1,8 @@
+output "identifier" {
+  description = "RDS instance identifier (the DBInstanceIdentifier dimension for CloudWatch alarms)."
+  value       = aws_db_instance.main.identifier
+}
+
 output "address" {
   description = "Hostname of the database (DB_HOST for the app). Only resolvable and reachable from inside the VPC."
   value       = aws_db_instance.main.address

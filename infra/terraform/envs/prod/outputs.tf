@@ -87,3 +87,23 @@ output "github_deploy_allowed_sub" {
   description = "The one OIDC sub claim the deploy role trusts."
   value       = module.github_oidc.allowed_sub
 }
+
+output "api_domain" {
+  description = "api.<domain>. modules/compute/scripts/push-host-config.sh reads it."
+  value       = module.compute.api_domain
+}
+
+output "alerts_topic_arn" {
+  description = "SNS topic for alarm emails. Test: aws sns publish --topic-arn <arn> --subject test --message test"
+  value       = module.monitoring.alerts_topic_arn
+}
+
+output "app_log_group" {
+  description = "CloudWatch log group with the app's logs."
+  value       = module.monitoring.app_log_group
+}
+
+output "backup_bucket" {
+  description = "S3 bucket with the weekly pg_dump files, under pg_dump/."
+  value       = module.backups.bucket_name
+}

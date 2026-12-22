@@ -69,3 +69,24 @@ module "github_oidc" {
   web_bucket_arn              = module.frontend.bucket_arn
   cloudfront_distribution_arn = module.frontend.distribution_arn
 }
+
+# Alarm emails (SNS), CloudWatch log groups for the app and Caddy, log
+# metric filters, alarms on EC2, RDS and the logs, and a Route 53 health
+# check through CloudFront. See modules/monitoring/README.md.
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  alert_email            = var.alert_email
+  instance_id            = module.compute.instance_id
+  instance_role_name     = module.compute.role_name
+  db_instance_identifier = module.database.identifier
+  health_check_fqdn      = var.enable_health_check ? "app.${var.domain_name}" : null
+}
+
+# Private, versioned S3 bucket for the weekly pg_dump, and the instance's
+# permission to put files in it. See modules/backups/README.md.
+module "backups" {
+  source = "../../modules/backups"
+
+  instance_role_name = module.compute.role_name
+}

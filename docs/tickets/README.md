@@ -57,4 +57,4 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 
 ## Iteration 2 candidates (not planned yet)
 
-Real account balances with transfers (fixes the credit card payment double count), weekly/biweekly recurring for paychecks, quick add from an iPhone Shortcut, receipts as photos, search, category charts over time, Rayna's viewer login, CSV export, a least privilege DB role, moving compute to ECS Fargate + ALB as an AWS learning step, then the Investments and Assets modules.
+Real account balances with transfers (fixes the credit card payment double count), weekly/biweekly recurring for paychecks, quick add from an iPhone Shortcut, receipts as photos, search, category charts over time, Rayna's viewer login, CSV export, a least privilege DB role, a customer managed copy of `AmazonSSMManagedInstanceCore` without parameter reads (from 029), moving compute to ECS Fargate + ALB as an AWS learning step, then the Investments and Assets modules.

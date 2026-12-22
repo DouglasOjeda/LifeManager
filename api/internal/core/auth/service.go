@@ -85,7 +85,7 @@ func NewService(q *store.Queries) *Service {
 func (s *Service) Login(ctx context.Context, email, password, userAgent, ip string) (string, Principal, error) {
 	email = strings.TrimSpace(email)
 	emailKey := "email:" + strings.ToLower(email)
-	ipKey := "ip:" + ip
+	ipKey := ipLimitKey(ip)
 	// The attempt counts as a failure from the start; only a successful
 	// login gives it back.
 	if !s.limiter.reserve(ipKey, emailKey) {

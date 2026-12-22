@@ -28,3 +28,13 @@ output "ecr_repository_arn" {
   description = "ECR repository ARN. The deploy role may push to this repository only (ticket 018)."
   value       = aws_ecr_repository.api.arn
 }
+
+output "role_name" {
+  description = "Name of the instance's IAM role. modules/monitoring and modules/backups attach their own policies to it (CloudWatch Logs, the backups bucket)."
+  value       = aws_iam_role.app.name
+}
+
+output "api_domain" {
+  description = "api.<domain>, the Caddy site. scripts/push-host-config.sh passes it to host-config.sh."
+  value       = local.api_domain
+}

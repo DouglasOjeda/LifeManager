@@ -4,7 +4,9 @@
 # cloud-init runs this once, as root, on the instance's first boot. Output
 # goes to /var/log/cloud-init-output.log. Terraform ignores later edits to
 # this file (lifecycle ignore_changes), so a change only reaches the server
-# when the instance is replaced on purpose (see the module README).
+# when the instance is replaced on purpose (see the module README). Changes
+# to the three scripts below reach a running server with
+# modules/compute/scripts/push-host-config.sh instead.
 #
 # Rendered by Terraform's templatefile(): $${...} is a Terraform value.
 set -euxo pipefail
@@ -21,104 +23,24 @@ systemctl enable --now docker
 
 # Install security updates once a day. The -install timer applies updates
 # whatever apply_updates says in the config; upgrade_type limits it to
-# security fixes. Kernel updates still need a reboot to take effect;
-# dnf-automatic never reboots by itself.
+# security fixes. Kernel updates need a reboot, which host-config.sh's
+# weekly reboot check does when needed.
 sed -i 's/^upgrade_type *=.*/upgrade_type = security/' /etc/dnf/automatic.conf
 systemctl enable --now dnf-automatic-install.timer
 
-# --- 2. Docker network ------------------------------------------------------
+# --- 2. Scripts --------------------------------------------------------------
 
-# Caddy, the app and deploy.sh's throwaway containers share this network
-# and find each other by container name (app:8080).
-docker network inspect lm >/dev/null 2>&1 || docker network create lm
+# Their text comes from templates/deploy.sh, templates/backup.sh and
+# templates/host-config.sh in the repo, gzipped and base64 encoded by
+# Terraform so the whole user data stays under EC2's 16 KB limit.
+mkdir -p /opt/lifemanager
+echo '${deploy_sh}' | base64 -d | gunzip > /opt/lifemanager/deploy.sh
+echo '${backup_sh}' | base64 -d | gunzip > /opt/lifemanager/backup.sh
+echo '${host_config_sh}' | base64 -d | gunzip > /opt/lifemanager/host-config.sh
+chmod 750 /opt/lifemanager/deploy.sh /opt/lifemanager/backup.sh /opt/lifemanager/host-config.sh
 
-# --- 3. Caddyfile -----------------------------------------------------------
+# --- 3. Docker network, Caddy, the app service, timers -----------------------
 
-mkdir -p /opt/lifemanager /opt/caddy/data /opt/caddy/config
-
-cat > /opt/lifemanager/Caddyfile <<'CADDYFILE'
-{
-	servers {
-		# Requests arrive from CloudFront, which puts the viewer's IP at
-		# the end of X-Forwarded-For. By default Caddy throws that header
-		# away and sends only its own peer (the CloudFront edge). Trusting
-		# every peer makes Caddy append the edge instead, so the Go server
-		# sees "..., viewer, edge" and reads the viewer from the second
-		# entry from the right. See clientIP in
-		# api/internal/platform/server/server.go.
-		trusted_proxies static 0.0.0.0/0 ::/0
-	}
-}
-
-${api_domain} {
-	reverse_proxy app:8080
-}
-CADDYFILE
-
-# --- 4. Caddy service -------------------------------------------------------
-
-# /opt/caddy/data holds the Let's Encrypt account and certificates. Keeping
-# it on the host means a restart reuses the certificate instead of asking
-# for a new one (Let's Encrypt rate limits repeated requests).
-cat > /etc/systemd/system/caddy.service <<'UNIT'
-[Unit]
-Description=Caddy: HTTPS for the API (Let's Encrypt) in front of the app container
-Requires=docker.service
-After=docker.service network-online.target
-Wants=network-online.target
-
-[Service]
-ExecStartPre=-/usr/bin/docker rm -f caddy
-ExecStart=/usr/bin/docker run --rm --name caddy --network lm \
-  -p 80:80 -p 443:443 \
-  -v /opt/lifemanager/Caddyfile:/etc/caddy/Caddyfile:ro \
-  -v /opt/caddy/data:/data \
-  -v /opt/caddy/config:/config \
-  caddy:2
-ExecStop=/usr/bin/docker stop caddy
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-
-# --- 5. deploy.sh -----------------------------------------------------------
-
-# The file's text comes from templates/deploy.sh in the repo. The quoted
-# heredoc delimiter keeps bash from touching it here.
-cat > /opt/lifemanager/deploy.sh <<'DEPLOY_SH'
-${deploy_sh}
-DEPLOY_SH
-chmod 750 /opt/lifemanager/deploy.sh
-
-# --- 6. App service ---------------------------------------------------------
-
-# Runs the image tag in /opt/lifemanager/current_tag, which deploy.sh writes.
-# Until the first deploy that file does not exist, and the condition below
-# skips the service instead of letting it fail in a restart loop.
-# ($$ is systemd's escape for a literal $, so the shell does the $(cat ...).)
-cat > /etc/systemd/system/lifemanager.service <<'UNIT'
-[Unit]
-Description=LifeManager API container
-Requires=docker.service
-After=docker.service network-online.target caddy.service
-Wants=network-online.target
-ConditionPathExists=/opt/lifemanager/current_tag
-
-[Service]
-ExecStartPre=-/usr/bin/docker rm -f app
-ExecStart=/bin/sh -c 'exec /usr/bin/docker run --rm --name app --network lm --env-file /opt/lifemanager/app.env ${image_repo}:$$(cat /opt/lifemanager/current_tag)'
-ExecStop=/usr/bin/docker stop app
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-
-systemctl daemon-reload
-systemctl enable --now caddy.service
-systemctl enable lifemanager.service
+/opt/lifemanager/host-config.sh '${api_domain}' '${image_repo}'
 
 echo "lifemanager user data finished"

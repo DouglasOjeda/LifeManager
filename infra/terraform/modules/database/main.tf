@@ -25,11 +25,13 @@ resource "aws_db_parameter_group" "main" {
 
   # Refuse any connection that is not encrypted. Postgres 15 and later on
   # RDS already default to 1; it is written here so nobody has to know that.
-  # It is a dynamic parameter, so a change applies without a reboot.
+  # apply_method is "pending-reboot" only because RDS reports the engine
+  # default that way, and "immediate" left a diff in every plan. The value
+  # is already 1 on the server, so nothing waits for a reboot.
   parameter {
     name         = "rds.force_ssl"
     value        = "1"
-    apply_method = "immediate"
+    apply_method = "pending-reboot"
   }
 
   tags = { Name = "${var.name}-postgres17" }

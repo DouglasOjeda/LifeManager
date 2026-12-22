@@ -14,7 +14,7 @@ output "private_subnet_ids" {
 }
 
 output "app_security_group_id" {
-  description = "Security group for the app server (443 and 80 in, all out)."
+  description = "Security group for the app server (443 from CloudFront, 80 from anywhere, all out)."
   value       = aws_security_group.app.id
 }
 
