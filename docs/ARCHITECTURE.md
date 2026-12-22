@@ -77,7 +77,7 @@ Go tools (`sqlc`, `goose`, `golangci-lint`) are pinned with the `tool` directive
 │   └── public/                PWA icons
 └── infra/terraform/
     ├── bootstrap/             One time: state bucket, budget, hosted zone (local state)
-    ├── modules/               network, database, compute, frontend, github_oidc
+    ├── modules/               network, database, compute, frontend, github_oidc, monitoring, backups
     └── envs/prod/             Wires modules together for the one real environment
 ```
 
@@ -161,7 +161,7 @@ There is no public signup. Users and households are created with the `lmctl` adm
 - Passwords: argon2id (`golang.org/x/crypto/argon2`) with a random 16 byte salt, stored in PHC string format. Minimum length 12.
 - Sessions: 32 random bytes, base64url, sent in cookie `lm_session` (`HttpOnly`, `Secure` in prod, `SameSite=Lax`, `Path=/`). The DB stores only `sha256(token)`. 30 day lifetime, sliding: extend on use when less than 15 days remain.
 - CSRF: every non GET request must have an `Origin` header matching `APP_ORIGIN`. Combined with `SameSite=Lax` this is enough for this app.
-- Login rate limit: in memory, per IP and per email, 10 attempts per 15 minutes. Fine because there is one server. In prod the client IP is the second entry from the right in `X-Forwarded-For` (CloudFront appends the viewer, Caddy appends the CloudFront edge); locally it is the TCP peer. Never trust the leftmost entry, which the client controls.
+- Login rate limit: in memory, per IP and per email, 10 attempts per 15 minutes. Fine because there is one server. An IPv4 address counts on its own; an IPv6 address counts as its /64 (`ipLimitKey`), because one network gets a whole /64 and phones and laptops rotate addresses inside it. In prod the client IP is the second entry from the right in `X-Forwarded-For` (CloudFront appends the viewer, Caddy appends the CloudFront edge); locally it is the TCP peer. Never trust the leftmost entry, which the client controls.
 - Same origin in prod: CloudFront serves the web app and forwards `/api/*` to the Go server, so no CORS is needed in prod. Locally Vite proxies `/api` to `localhost:8080`, so no CORS there either.
 - Security headers set by the Go server on API responses: `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`.
 - Secrets never go in the repo. Local uses `.env` (gitignored, with `.env.example` committed). Prod uses AWS Secrets Manager.
@@ -219,6 +219,7 @@ make lint         # all linters
                       └──────────────────────────┘
    ECR (images) · Secrets Manager (DB creds) · SSM (deploys, shell access)
    AWS Budgets (billing alarm) · GitHub Actions via OIDC
+   CloudWatch Logs + alarms → SNS email · weekly pg_dump → S3 (backups bucket)
 ```
 
 Key choices and why:
@@ -227,6 +228,8 @@ Key choices and why:
 - **No NAT gateway.** A NAT gateway costs around $32+/month. EC2 sits in a public subnet with a locked down security group, so it can reach ECR and Secrets Manager directly. RDS sits in private subnets and never needs the internet.
 - **CloudFront in front of both.** Gives one origin (`app.<domain>`) for the web and the API, so cookies are simple and there is no CORS. CloudFront adds a secret header (`X-Origin-Verify`) when forwarding to EC2, and the Go server rejects `/api` requests without it, so people cannot skip CloudFront.
 - **No SSH.** No key pairs, port 22 closed. Shell access and deploys go through SSM.
+- **Port 443 on EC2 accepts CloudFront only** (AWS managed prefix list), with the `X-Origin-Verify` header as the second layer.
+- **Ops.** Container logs go to CloudWatch Logs (30 days). Alarms on EC2, RDS, app errors, background job failures and an external health check email through SNS. Data has two copies: RDS automated backups (7 days, point in time) and a weekly `pg_dump` to a versioned S3 bucket (1 year). See `docs/runbooks/operations.md`.
 - **Terraform state** in an S3 bucket with native S3 locking (`use_lockfile = true`), created once by `infra/terraform/bootstrap`.
 - **A domain is required** (registered at Porkbun, roughly $11 to $15/year for a `.com`; DNS is a Route 53 hosted zone created by `bootstrap`, and Porkbun points to its name servers). HTTPS is required for secure cookies and for the PWA install on iPhone.
 

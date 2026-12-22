@@ -27,13 +27,13 @@ Secrets Manager: rds!db-...   {"username":"lifemanager_admin","password":"..."}
 
 **Not publicly accessible.** The instance gets no public IP, and its subnets have no route to the internet. On top of that, the `db` security group only accepts 5432 from members of the `app` group. So the only thing that can reach Postgres is the EC2 instance (ticket 016). You cannot connect from your laptop directly; see "Connecting from your laptop" below.
 
-**Parameter group.** The Postgres server settings (`postgresql.conf`). RDS has defaults; a custom group lets us change one. We set `rds.force_ssl = 1` so the server refuses unencrypted connections. Postgres 15 and later on RDS already default to 1, but writing it down means nobody has to remember that.
+**Parameter group.** The Postgres server settings (`postgresql.conf`). RDS has defaults; a custom group lets us change one. We set `rds.force_ssl = 1` so the server refuses unencrypted connections. Postgres 15 and later on RDS already default to 1, but writing it down means nobody has to remember that. Its `apply_method` is `pending-reboot` because RDS reports the engine default that way; with `immediate` every plan showed a change that never settled. The value is 1 either way, so nothing waits for a reboot.
 
 **Managed master password.** `manage_master_user_password = true` makes RDS generate the master password and keep it in a Secrets Manager secret that RDS owns. Nobody types it, it never appears in Terraform state or in the repo, and RDS rotates it every 7 days. The app reads the secret when it opens a connection, never once at startup (see "How the app connects").
 
-**Backups.** RDS takes a daily automated snapshot during the backup window and keeps 7 days of them, plus the transaction logs in between. That allows a point in time restore to any second in the last 7 days (into a new instance). Automated backups are deleted with the instance, which is why a final snapshot is also taken on delete. Ticket 029 adds an independent weekly `pg_dump` to S3.
+**Backups.** RDS takes a daily automated snapshot during the backup window and keeps 7 days of them, plus the transaction logs in between. That allows a point in time restore to any second in the last 7 days (into a new instance). Automated backups are deleted with the instance, which is why a final snapshot is also taken on delete. Ticket 029 adds an independent weekly `pg_dump` to S3 (`modules/backups`). Restore steps for both are in `docs/runbooks/operations.md`, "Restore from backup".
 
-**Deletion protection.** With `deletion_protection = true` both Terraform and the console refuse to delete the instance. A bad `apply` that would destroy or replace it fails instead. To really delete it: set it to `false`, apply, then remove the module and apply again. RDS then takes a last snapshot named `lifemanager-final`.
+**Deletion protection.** With `deletion_protection = true` both Terraform and the console refuse to delete the instance. A bad `apply` that would destroy or replace it fails instead. To really delete it: set it to `false`, apply, then remove the module and apply again. RDS then takes a last snapshot named `lifemanager-final`. The name is fixed, so if a snapshot with that name is still there from an earlier delete, the next delete fails until the old snapshot is deleted or renamed.
 
 **Maintenance window.** When RDS may apply minor version upgrades and patches, which restart Postgres for a minute or so. `engine_version = "17"` (major only) with `auto_minor_version_upgrade = true` means 17.x minor releases arrive by themselves in this window. A major upgrade (to 18) only happens when we change the version here.
 
@@ -130,4 +130,4 @@ About $14 a month (AWS Pricing API, us-east-1, checked 2026-12-18): `db.t4g.micr
 - **Multi AZ, read replicas.** More cost for availability two users do not need.
 - **RDS Proxy.** Pools connections and handles rotation for you; costs more than the instance.
 - **IAM database auth.** Log in with short lived IAM tokens instead of a password. A good learning item later.
-- **Log exports to CloudWatch, alarms.** Ticket 029.
+- **Log exports to CloudWatch.** Postgres's own logs stay in RDS (console: the instance → Logs & events). Ticket 029 added storage and CPU alarms (`modules/monitoring`).

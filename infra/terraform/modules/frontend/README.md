@@ -75,7 +75,7 @@ If a change to the app needs a new source (a font CDN, an analytics script), the
 ## Not included
 
 - **WAF** (web application firewall: rate limits, bot and exploit rules in front of CloudFront). About $5 a month for the web ACL plus $1 per rule. The API's own login rate limit covers the main risk for now.
-- **Access logs.** Not needed yet; ticket 029 covers logging.
+- **Access logs.** Considered in ticket 029 and left off: the app and Caddy logs in CloudWatch cover what is needed for now. If CloudFront logs are ever wanted, standard logging (v2) to CloudWatch Logs or S3 is the cheap option.
 
 ## Apply checklist
 

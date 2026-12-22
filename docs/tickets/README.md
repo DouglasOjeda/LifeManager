@@ -51,10 +51,12 @@ Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `CLAUDE.md` before any ticket.
 | 026 | [Recurring expenses API](026-recurring-api.md) | 024 | [x] |
 | 027 | [Recurring expenses UI](027-recurring-ui.md) | 025, 026 | [x] |
 | 028 | [Year view](028-year-view.md) | 025 | [x] |
-| 029 | [Ops hardening: backups, logs, alarms](029-ops-hardening.md) | 019 | [ ] |
+| 029 | [Ops hardening: backups, logs, alarms](029-ops-hardening.md) | 019 | [x] |
 
 013 is independent of the app tickets. Douglas can do it in parallel with 001 to 012 so AWS is ready when the code is.
 
 ## Iteration 2 candidates (not planned yet)
 
 Real account balances with transfers (fixes the credit card payment double count), weekly/biweekly recurring for paychecks, quick add from an iPhone Shortcut, receipts as photos, search, category charts over time, Rayna's viewer login, CSV export, a least privilege DB role, moving compute to ECS Fargate + ALB as an AWS learning step, then the Investments and Assets modules.
+
+Smaller gaps and cleanups that have no ticket yet are in `docs/BACKLOG.md`.

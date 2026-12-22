@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -10,6 +11,24 @@ const (
 	loginMaxFailures = 10
 	loginWindow      = 15 * time.Minute
 )
+
+// ipLimitKey is the rate limit key for a client IP. An IPv4 address counts
+// on its own. An IPv6 address counts as its /64: a home or mobile network
+// gets a whole /64, and iOS and macOS rotate temporary addresses inside it,
+// so one device (or one attacker) shows up as many addresses over time.
+// Anything that does not parse (an empty IP when none was found) is used
+// as it is.
+func ipLimitKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return "ip:" + ip
+	}
+	addr = addr.Unmap().WithZone("")
+	if addr.Is4() {
+		return "ip:" + addr.String()
+	}
+	return "ip:" + netip.PrefixFrom(addr, 64).Masked().String()
+}
 
 // limiter counts login attempts per key in a fixed window that starts at
 // the first attempt. It lives in memory, which is fine with one server.

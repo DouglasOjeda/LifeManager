@@ -83,7 +83,7 @@ curl -s https://app.rouglifemanager.com/ | grep -o 'assets/index-[^"]*\.js'
 # the JS file name changes whenever the web code changed
 ```
 
-Which API image is live: `aws ssm start-session --profile lifemanager --target <instance id>`, then `sudo cat /opt/lifemanager/current_tag` (it is the git sha; the file is readable by root only).
+Which API image is live: `aws ssm start-session --profile lifemanager --target <instance id>`, then `cat /opt/lifemanager/current_tag` (it is the git sha; use `sudo` if a deploy from before ticket 029 left it root only).
 
 **Redeploy by hand:** Actions → Deploy → **Run workflow** (branch `main`), or `gh workflow run deploy.yml --ref main`. The image is already in ECR, so it skips the build.
 

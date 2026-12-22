@@ -8,7 +8,8 @@ All AWS infrastructure for LifeManager. One AWS account, one region (`us-east-1`
 infra/terraform/
 ├── bootstrap/     One time setup: Terraform state bucket, billing budget, Route 53 hosted zone.
 │                  Uses local state (gitignored). See docs/runbooks/aws-bootstrap.md.
-├── modules/       Reusable pieces: network, database, compute, frontend, github_oidc.
+├── modules/       Reusable pieces: network, database, compute, frontend, github_oidc,
+│                  monitoring, backups.
 │                  A module never runs on its own; an environment calls it.
 └── envs/prod/     The one real environment. Wires the modules together and keeps its
                    state in the bootstrap bucket (S3 backend with use_lockfile).
@@ -34,6 +35,7 @@ Each ticket builds on the one before it. Apply them in this order:
 | 016 | `envs/prod` + `modules/compute` | ECR, EC2 with Caddy, IAM, `api.<domain>` record |
 | 017 | `envs/prod` + `modules/frontend` | S3 + CloudFront, ACM certificate, `app.<domain>` record |
 | 018 | `envs/prod` + `modules/github_oidc` | GitHub OIDC provider and the deploy role. Then set up GitHub: `docs/runbooks/deploy.md` |
+| 029 | `envs/prod` + `modules/monitoring`, `modules/backups` | Alarm emails, CloudWatch Logs, alarms, health check, backups bucket; 443 from CloudFront only. Then `modules/compute/scripts/push-host-config.sh` |
 
 ## Common commands
 

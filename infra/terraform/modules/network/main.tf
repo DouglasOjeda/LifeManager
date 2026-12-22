@@ -137,6 +137,12 @@ resource "aws_route_table_association" "private" {
 # rule AWS adds by default. So a group only allows what is written here.
 
 # The app server (EC2 running Caddy and the Go container).
+#
+# The description still says "from anywhere" for 443. Since ticket 029, 443
+# only accepts CloudFront (see below), but AWS cannot change a group's
+# description in place: editing it would make Terraform replace the group,
+# which is attached to the server and referenced by the db group. Left as is
+# on purpose.
 resource "aws_security_group" "app" {
   name        = "${var.name}-app"
   description = "App server: HTTPS and HTTP in from anywhere, all out"
@@ -146,14 +152,39 @@ resource "aws_security_group" "app" {
 }
 
 locals {
-  # Port 443 is the app. Port 80 is only for Let's Encrypt's HTTP challenge
-  # and Caddy's redirect to 443. No 22: shell access goes through SSM.
+  # Port 80 is only for Let's Encrypt's HTTP challenge and Caddy's redirect
+  # to 443. It stays open to everyone because Let's Encrypt validates from
+  # addresses it does not publish. No 22: shell access goes through SSM.
   app_ingress = {
-    https_ipv4 = { port = 443, cidr_ipv4 = "0.0.0.0/0", cidr_ipv6 = null }
-    https_ipv6 = { port = 443, cidr_ipv4 = null, cidr_ipv6 = "::/0" }
-    http_ipv4  = { port = 80, cidr_ipv4 = "0.0.0.0/0", cidr_ipv6 = null }
-    http_ipv6  = { port = 80, cidr_ipv4 = null, cidr_ipv6 = "::/0" }
+    http_ipv4 = { port = 80, cidr_ipv4 = "0.0.0.0/0", cidr_ipv6 = null }
+    http_ipv6 = { port = 80, cidr_ipv4 = null, cidr_ipv6 = "::/0" }
   }
+}
+
+# Port 443 is the app, and only CloudFront ever needs it: viewers reach the
+# API through app.<domain>. AWS keeps this managed prefix list of the
+# addresses CloudFront uses to reach origins up to date. The X-Origin-Verify
+# header stays as the second layer.
+#
+# A prefix list counts as its max entries (about 55) toward the limit of 60
+# inbound rules per security group, so this group has room for only a few
+# more rules. After this, `curl https://api.<domain>` from a laptop times
+# out, which is expected. deploy.sh's health check talks to the container
+# on the lm Docker network and is not affected. CloudFront reaches the
+# origin over IPv4 (api.<domain> has only an A record), so no IPv6 list.
+data "aws_ec2_managed_prefix_list" "cloudfront" {
+  name = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "app_https_cloudfront" {
+  security_group_id = aws_security_group.app.id
+  description       = "HTTPS from CloudFront origin facing addresses only"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
+
+  tags = { Name = "${var.name}-app-https-cloudfront" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "app" {
@@ -211,4 +242,15 @@ resource "aws_vpc_security_group_ingress_rule" "db_from_app" {
   referenced_security_group_id = aws_security_group.app.id
 
   tags = { Name = "${var.name}-db-postgres-from-app" }
+}
+
+# Every VPC comes with a "default" security group that allows all traffic
+# between its members and all outbound. Nothing uses it, but anything ever
+# launched without a group would land in it. Bringing it under Terraform
+# with no rules removes every rule, so it allows nothing. (Terraform never
+# deletes a default group, it only empties it.)
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+
+  tags = { Name = "${var.name}-default-unused" }
 }

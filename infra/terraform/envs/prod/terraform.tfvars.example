@@ -3,5 +3,9 @@
 # The app's domain, registered at Porkbun. Its hosted zone comes from bootstrap/.
 domain_name = "rouglifemanager.com"
 
-# Optional, this is the default.
+# Where alarm emails go. Confirm the email AWS sends after the first apply.
+alert_email = "you@example.com"
+
+# Optional, these are the defaults.
+# enable_health_check = true
 # aws_profile = "lifemanager"

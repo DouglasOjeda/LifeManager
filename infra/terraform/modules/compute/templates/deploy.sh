@@ -11,7 +11,7 @@
 # Exits non zero if any step fails. Rollback: run it again with the
 # previous tag (it prints it).
 #
-# Installed by the instance's user data from
+# Installed in /opt/lifemanager by user data or push-host-config.sh from
 # infra/terraform/modules/compute/templates/deploy.sh in the repo.
 set -euo pipefail
 
@@ -44,8 +44,11 @@ db_host=$(param db_host)
 repo=$(param ecr_repo_url)
 image="$repo:$tag"
 
-umask 077
-cat > "$DIR/app.env.new" <<EOF
+# umask 077 only inside the ( ) subshell: the env file is created root
+# only, and later files (current_tag) get the normal mode.
+(
+  umask 077
+  cat > "$DIR/app.env.new" <<EOF
 APP_ENV=prod
 HTTP_ADDR=:8080
 APP_ORIGIN=$app_origin
@@ -55,6 +58,7 @@ DB_HOST=$db_host
 DB_NAME=lifemanager
 AWS_REGION=$REGION
 EOF
+)
 mv "$DIR/app.env.new" "$DIR/app.env"
 chmod 600 "$DIR/app.env"
 
@@ -71,6 +75,7 @@ docker run --rm --network lm --env-file "$DIR/app.env" "$image" migrate
 # --- 4. Restart -----------------------------------------------------------------
 previous=$(cat "$DIR/current_tag" 2>/dev/null || echo none)
 echo "$tag" > "$DIR/current_tag"
+chmod 644 "$DIR/current_tag" # deploys before ticket 029 created it root only
 log "restarting the app ($previous -> $tag)"
 systemctl restart lifemanager
 
