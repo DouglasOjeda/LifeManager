@@ -122,6 +122,8 @@ Rollback is the same command with the previous tag (the script prints it).
 2. Downloads RDS's us-east-1 CA bundle so `pg_dump` checks the server certificate (`sslmode=verify-full`), like the app does.
 3. Runs `pg_dump --format=custom` in a `postgres:17` container (same major version as the server). The password is passed by name only, so it never appears in the process list.
 4. Checks the file with `pg_restore --list`, then uploads it to `s3://<backup bucket>/pg_dump/YYYY-MM-DD.dump` (date in Central time) and deletes the local copy.
+   Each docker step (pull, pg_dump, pg_restore) gets at most 20 minutes (`timeout 20m`). A hung step then fails with exit 124 and the alarm fires, instead of hanging forever without telling anyone.
+   After a successful upload it runs `docker image prune -f`. Each week's pull of `postgres:17` can leave last week's image behind untagged, and nothing else deletes those, so they would slowly fill the 20 GB disk. No alarm watches disk space.
 5. Writes one JSON line to the app log group, stream `backup`: `backup finished` at INFO, or `backup failed` at ERROR with the step that failed. The `lifemanager-job-failed` alarm emails on the second. It exits non zero on any failure, so `systemctl status lifemanager-backup` shows it failed too.
 
 The timer runs at 3:00 am Central on Sundays. In winter (CST) that is also the start of the RDS maintenance window (Sunday 09:00 UTC). Maintenance is rare (minor version upgrades), but if a dump ever fails then, the alarm says so and the next week's run tries again; run it by hand if you do not want to wait.
