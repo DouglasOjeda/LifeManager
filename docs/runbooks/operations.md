@@ -247,7 +247,7 @@ make dev         # http://localhost:5173
 
 `--no-owner` and `--no-acl` skip prod's owner (`lifemanager_admin`) and grants, which do not exist locally. Afterwards: `make db-reset` to get clean dev data back, and `rm -r ~/lifemanager-restore`.
 
-**Drill B last done:** not yet (do it once after the first dump, then write the date here).
+**Drill B last done:** 2026-12-21, by Douglas, with the first dump (`pg_dump/2026-12-21.dump`, 41,860 bytes). Do it again after big schema changes, or once a year.
 
 ## Updates and reboots
 
